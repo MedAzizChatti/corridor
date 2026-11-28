@@ -1,11 +1,13 @@
 from fastapi import APIRouter, FastAPI
 
+from app.routers import health
+
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Corridor")
 
     api = APIRouter(prefix="/api")
-    # Feature routers are included on `api` here (health arrives in Task 4).
+    api.include_router(health.router)
     app.include_router(api)
 
     return app

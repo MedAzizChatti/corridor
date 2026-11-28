@@ -18,7 +18,8 @@ _Update this at the end of every session (CLAUDE.md §11). The repo is the memor
 
 ## Next
 1. Developer's homework (optional, recommended): race-lab exercises; n-plus-one-lab exercises; fix the POS `add_order` race + N+1 with real-Postgres tests.
-2. Phase 0 Task 4 (Tier 1, the developer writes it): `app/db.py`, `/api/health`, tests first. Mount the router on `api` in `app/main.py`.
+2. Phase 0 Task 4: code + tests written by the agent as a one-time worked example (developer's request, since tests were new to them); 3 tests pass, checks clean, on branch `feat/health-endpoint`. Remaining: the developer's teach-back (Step 5, answers in `docs/journal.md`), then rewrite `db.py` from memory as practice; commit + PR.
+3. Phase 0 Task 5 (frontend skeleton).
 
 ## Open questions
 - None blocking. Deferred: deployment (M2).

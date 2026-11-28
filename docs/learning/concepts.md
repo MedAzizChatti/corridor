@@ -377,3 +377,20 @@ Scanning (gitleaks locally, GitHub push protection remotely) stops a key from be
 
 **Line endings (CRLF vs LF) and `.gitattributes`**
 Windows ends lines with `\r\n`, Linux/macOS with `\n`. Without a rule, the same file flips between the two depending on who saved it, and every line shows as changed in diffs. `* text=auto eol=lf` in `.gitattributes` makes Git store and check out LF everywhere.
+
+## Testing
+
+**Red → green (test first)**
+Write the test, run it and *see it fail for the right reason* (red), then write the code until it passes (green). A test you never saw fail may be testing nothing. In Task 4 the red run also *taught us something*: the "DB down" test failed with `ConnectionRefusedError`, which told us which exception to catch instead of guessing.
+
+**pytest fixture**
+A setup function pytest runs for any test that names it as a parameter. Code before `yield` is setup, code after is cleanup, and cleanup runs even if the test fails. Example: `client` in `backend/tests/conftest.py` builds an HTTP client and clears dependency overrides afterwards.
+
+**In-memory HTTP client (ASGITransport)**
+`AsyncClient(transport=ASGITransport(app=app))` calls the FastAPI app directly, with no server and no port. The request still goes through routing, dependencies and JSON encoding, just like a real one.
+
+**FastAPI dependency + override**
+`Depends(get_db)` means "before running the endpoint, call `get_db` and pass me its result". `app.dependency_overrides[get_db] = fake` swaps it for tests. That's how `test_health_db_down_returns_503` gives the endpoint a session pointing at a dead port, without touching the endpoint code.
+
+**Engine vs session**
+The *engine* (one per process) owns the connection pool. A *session* (one per request) borrows a connection, runs queries, and gives it back when `async with` ends. `get_db` uses `yield` so FastAPI can run the endpoint *in the middle* of the `async with`, then close the session after the response.

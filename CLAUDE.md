@@ -122,3 +122,4 @@ It's a **learning and portfolio project**: the developer must understand and def
 - At a task boundary, run `/compact` with a focus hint, or start a new session.
 - Use subagents for work whose output you only need the conclusion of (research, Tier 3 tasks).
 - **Before ending a session, update `docs/STATUS.md`** (done / in progress / next / open questions). The repo is the memory, not the chat.
+- **Before ending a session, also update the phase recap** `docs/learning/recaps/phase-N.md` (local only, gitignored; `phase-0.md` is the model): what we built, decisions, concepts learned, important details and traps, the developer's questions with answers, teach-back Q&A, mistakes and how they were caught. When the developer asks "what did we learn in phase N", answer from that file.

@@ -1,7 +1,7 @@
 # 0012. Three-tier AI-assisted workflow: learn deep, still ship fast
 
 - **Date:** 2026-11-16
-- **Status:** Accepted
+- **Status:** Accepted; Tier 1 list superseded by [0026](0026-narrower-hand-built-tier.md)
 
 ## Context
 Two goals pull against each other: learn deeply (and defend every line in interviews) versus finish fast and move on. Coding agents type faster than any human; what holds value is judgment: specifying, reviewing, testing, debugging.

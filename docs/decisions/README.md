@@ -16,7 +16,7 @@ An ADR is never edited after it's accepted. If a decision changes, write a new A
 | [0009](0009-constrained-generative-ui.md) | Constrained generative UI: reference, don't copy | Accepted |
 | [0010](0010-durable-runs-proposals-exactly-once.md) | Durable runs, proposals, exactly-once, precondition re-checks | Accepted |
 | [0011](0011-sqlalchemy-orm-with-atomic-updates.md) | SQLAlchemy 2.0 ORM, atomic updates for state that can race | Accepted |
-| [0012](0012-three-tier-ai-assisted-workflow.md) | Three-tier AI-assisted workflow | Accepted |
+| [0012](0012-three-tier-ai-assisted-workflow.md) | Three-tier AI-assisted workflow | Accepted; Tier 1 list superseded by 0026 |
 | [0013](0013-three-layer-evals.md) | Three-layer testing and evals, graded by code first | Accepted |
 | [0014](0014-agent-acts-with-user-permissions.md) | The agent acts with the user's permissions (no confused deputy) | Accepted |
 | [0015](0015-async-backend.md) | Async backend: FastAPI, SQLAlchemy, openai client, httpx | Accepted |
@@ -30,5 +30,6 @@ An ADR is never edited after it's accepted. If a decision changes, write a new A
 | [0023](0023-llm-reliability-layer.md) | LLM reliability: timeouts, retries, self-correction, fallback, idempotent writes | Accepted |
 | [0024](0024-observability-own-trace.md) | Observability: run_steps as trace, structured logs, Run Inspector | Accepted |
 | [0025](0025-prompt-injection-blast-radius.md) | Prompt injection: limit the blast radius by architecture | Accepted |
+| [0026](0026-narrower-hand-built-tier.md) | Narrower hand-built tier, plus guided walkthroughs | Accepted |
 
 Template: [`template.md`](template.md)

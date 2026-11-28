@@ -39,3 +39,9 @@ Format:
 - Surprise: the `postgis/postgis` image auto-enables postgis (plus `postgis_topology`, `postgis_tiger_geocoder`) in the default DB, so `alembic upgrade` there proves nothing. Verified migration 0001 on a scratch DB created from `template0`: upgrade → postgis 3.5.2 present; downgrade → gone.
 - Decision: the downgrade is a plain `DROP EXTENSION postgis`, no `CASCADE`. On the dev DB it fails (other extensions depend on postgis); that's wanted: `CASCADE` would one day silently drop every geometry column.
 - Gotcha (WSL → Windows exe): env vars only cross into `uv.exe` if listed in `WSLENV`.
+
+## 2026-11-28 — Frontend skeleton (Phase 0 Task 5) + ADR 0026
+- Decision: ADR 0026. Tier 1 shrinks to harness loop + tool registry, eval runner, approval claim. SimClock, context builder, pause/resume and the race-lab tests move to "walkthrough": the agent writes, explains, then teach-back. M1 scope unchanged.
+- Blind spot found: when the *backend* is down, the Vite proxy answers `502 Bad Gateway` with a `text/plain` body, so a naive `res.json()` throws and the badge breaks. Added a test, then confirmed the real 502 by killing uvicorn.
+- Free check of the red path: the DB container had stopped (exited 2 days earlier). /api/health returned a clean 503; after `docker compose up -d --wait db` it returned 200 **without restarting the backend** (the engine reconnects).
+- Gotcha (WSL → Windows): stopping a WSL-launched `uv.exe`/`npm` process leaves the Windows child running on its port. Find it with `netstat -ano | findstr :8000`, kill with `taskkill /PID <pid> /T /F`. In PowerShell, Ctrl+C is enough.

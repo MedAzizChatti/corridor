@@ -7,6 +7,7 @@ Goal: everything in [`M1.md`](M1.md) checked. Design: [`docs/decisions/`](../dec
 - Each phase gets its own **detailed task plan** in `docs/plans/`, written when the phase starts, against the code that exists by then. Only Phase 0's is written now.
 - **Executor** (ADR 0012 + the session decision of 2026-11-23):
   - **You** = the developer writes it, the main session mentors and reviews (Tier 1)
+  - **Walkthrough** = the agent writes it, then takes the developer through the code, discusses it, and asks 3 teach-back questions before merge (ADR 0026)
   - **Sub+review** = a subagent implements after the developer writes the tests, then review + teach-back in the main session (Tier 2)
   - **Sub** = a subagent implements, the main session verifies (Tier 3)
 - One fresh session per phase. Update `docs/STATUS.md` at the end of each session.
@@ -39,7 +40,7 @@ Goal: everything in [`M1.md`](M1.md) checked. Design: [`docs/decisions/`](../dec
 | Models + migrations: companies, depots/warehouses, trucks, routes (LineString), orders, shipments | Sub+review |
 | Scenario YAML loader + seeded world builder (US East Coast) | Sub+review |
 | Routing adapter (ORS/OSRM) + `routes` cache | Sub+review |
-| **SimClock + tick loop + advisory-lock leader** | **You** |
+| **SimClock + tick loop + advisory-lock leader** | Walkthrough (ADR 0026) |
 | SSE stream of positions + MapLibre map with moving trucks | Sub |
 
 **Done when:** trucks move on real roads on the map; the same seed gives the same positions at the same sim time (test).
@@ -59,7 +60,7 @@ Goal: everything in [`M1.md`](M1.md) checked. Design: [`docs/decisions/`](../dec
 | LLM adapter (OpenAI-compatible, config-switched) + `ScriptedModel` | Sub+review |
 | **Tool registry (Pydantic schemas, validation errors fed back to the model)** | **You** |
 | **Harness loop + run state + `run_steps` (max steps, guardrails)** | **You** |
-| **Context builder (compact thread memory)** | **You** |
+| **Context builder (compact thread memory)** | Walkthrough (ADR 0026) |
 | Harness tests (layer 2) with `ScriptedModel` | You write them |
 
 **Done when:** a scripted run calls 2 tools and finishes; malformed args get corrected; max steps stops a loop; all in CI with no network.
@@ -79,9 +80,9 @@ Goal: everything in [`M1.md`](M1.md) checked. Design: [`docs/decisions/`](../dec
 | Task | Executor |
 |---|---|
 | `plan_reroute` (compute only) + `draft_transfer_order` (proposal, idempotency key) | Sub+review |
-| Run pause/resume on proposals | You |
+| Run pause/resume on proposals | Walkthrough (ADR 0026) |
 | **Approval: claim + locks + precondition re-check, in one transaction** | **You** |
-| Race-lab tests moved into the real suite (exactly-once, capacity, stale) | You |
+| Race-lab tests moved into the real suite (exactly-once, capacity, stale) | Walkthrough (ADR 0026) |
 | Document view (transfer order card) + Approve/Reject buttons | Sub |
 
 **Done when:** S2 and S3 work end to end; the concurrency tests are green in CI.

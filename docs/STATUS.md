@@ -2,24 +2,24 @@
 
 _Update this at the end of every session (CLAUDE.md §11). The repo is the memory, not the chat._
 
-**Last updated:** 2026-11-23
-**Current phase:** Phase 0 (setup), Task 3 done → Task 4 next (Tier 1: the developer writes it)
+**Last updated:** 2026-11-28
+**Current phase:** Phase 0 (setup), Task 5 done → Task 6 (CI) next
 
 ## Done
 - Design session (grill-me): 25 ADRs in `docs/decisions/`, M1 definition of done (`docs/milestones/M1.md`), roadmap (`docs/milestones/M1-plan.md`), Phase 0 plan (`docs/plans/phase-0-setup.md`).
 - Labs: `labs/race-lab` (exactly-once, capacity race, TOCTOU, simulator vs lock + 3 pytest tests), `labs/n-plus-one-lab`.
 - Learning docs: `docs/learning/concepts.md` (glossary), `docs/learning/post-ideas.md`, `docs/learning/design-session-1.md` (reading guide to the design conversation).
 - CLAUDE.md: Corridor rules added below the original generic rules.
+- Phase 0 Tasks 1–4 merged: public repo + gitleaks, PostGIS compose on 5434, backend skeleton (uv, settings, Alembic 0001), async DB session + `/api/health` (200 / 503).
+- ADR 0026 (2026-11-28): Tier 1 = harness loop + tool registry, eval runner, approval claim. SimClock, context builder, pause/resume, race-lab tests → "walkthrough" (agent writes, explains, teach-back). M1 scope unchanged (the developer chose to keep it whole).
 
 ## In progress
-- Phase 0 Task 1 done: repo public at github.com/MedAzizChatti/corridor, pre-commit + gitleaks verified, private files gitignored (transcript, post-ideas.md). Git runs from Windows (VS Code, Git Bash), commit email = GitHub noreply.
-- Phase 0 Task 2 done: `docker-compose.yml`, PostGIS 3.5 healthy on 5434, volume `corridor_pgdata`. The image auto-enables postgis in the default DB; the Alembic migration must still create it.
-- Phase 0 Task 3 done: `backend/` (uv, Python 3.12, flat `app/`, `package = false`), `Settings`/`get_settings` (+ test: missing `DATABASE_URL` fails clearly), `create_app()` with an empty `/api` router, async Alembic reading the URL from settings, migration `0001` (verified up/down on a fresh `template0` DB). ruff, format, pyright clean. Run backend commands from Windows (`cd backend; uv run ...`).
+- Phase 0 Task 5 done on branch `feat/frontend-skeleton` (not yet committed): Vite 8 + React 19 + TS + Tailwind 4 + ESLint + Prettier + Vitest; `/api` proxy (single origin); `fetchHealth()` never throws (4 tests, incl. the proxy's non-JSON 502); badge green/red. Verified end to end: 200 ok, 503 with DB stopped, 502 with backend stopped. Run frontend commands from Windows (`cd frontend; npm ...`), Node 22 via nvm4w.
 
 ## Next
-1. Developer's homework (optional, recommended): race-lab exercises; n-plus-one-lab exercises; fix the POS `add_order` race + N+1 with real-Postgres tests.
-2. Phase 0 Task 4: code + tests written by the agent as a one-time worked example (developer's request, since tests were new to them); 3 tests pass, checks clean, on branch `feat/health-endpoint`. Remaining: the developer's teach-back (Step 5, answers in `docs/journal.md`), then rewrite `db.py` from memory as practice; commit + PR.
-3. Phase 0 Task 5 (frontend skeleton).
+1. Phase 0 Task 6: CI (GitHub Actions, backend on real PostGIS + frontend). Then Phase 0 is done.
+2. Phase 1: PostGIS lab.
+3. Developer's homework (optional): race-lab and n-plus-one-lab exercises; POS `add_order` race + N+1 fix.
 
 ## Open questions
 - None blocking. Deferred: deployment (M2).

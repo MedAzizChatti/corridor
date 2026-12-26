@@ -2,7 +2,7 @@
 
 _Update this at the end of every session (CLAUDE.md §11). The repo is the memory, not the chat._
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-26
 **Current phase:** Phase 1 lab built (exercises deferred) → Phase 2 (world + simulator) next
 
 ## Done
@@ -17,10 +17,10 @@ _Update this at the end of every session (CLAUDE.md §11). The repo is the memor
 - **Phase 1 lab built (2026-12-02):** `labs/postgis-lab` (5 experiments, 13 tests green, 5 exercise checks skipped), plan `docs/plans/phase-1-postgis-lab.md`, new Geospatial entries in `concepts.md`.
 
 ## In progress
-- Branch `feat/postgis-lab`: the developer commits the lab and opens the PR. First merge the stray local commit `70664f0` (on `docs/status-phase-0-done`, missing from main).
+- Branch `feat/postgis-lab`: lab committed; to push and merge (this PR also brings in the earlier docs commit `70664f0`, missing from main).
 
 ## Next
-1. **Phase 2 (new session):** write `docs/plans/phase-2-world-simulator.md` against the current code, then build (roadmap in `docs/milestones/M1-plan.md`).
+1. **Phase 2:** plan written (`docs/plans/phase-2-world-simulator.md`). Start with Task 1 (world models + migration 0002). The agent now writes the Tier 2 tests (ADR 0027).
 2. **Lab exercises, just in time (decision 2026-12-02: time pressure, build the app first):**
    - before Phase 3 (hazards): PostGIS lab E1 + E2
    - before Phase 6 (approval claim, Tier 1): PostGIS lab E3 + E5. **A gate:** the approval's stale check is experiment 3.

@@ -31,5 +31,6 @@ An ADR is never edited after it's accepted. If a decision changes, write a new A
 | [0024](0024-observability-own-trace.md) | Observability: run_steps as trace, structured logs, Run Inspector | Accepted |
 | [0025](0025-prompt-injection-blast-radius.md) | Prompt injection: limit the blast radius by architecture | Accepted |
 | [0026](0026-narrower-hand-built-tier.md) | Narrower hand-built tier, plus guided walkthroughs | Accepted |
+| [0027](0027-agent-writes-tier-2-tests.md) | The agent writes the Tier 2 tests | Accepted |
 
 Template: [`template.md`](template.md)

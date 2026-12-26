@@ -84,7 +84,7 @@ It's a **learning and portfolio project**: the developer must understand and def
 ## 6. Who writes the code (ADR 0012, Tier 1 list from ADR 0026)
 - **Tier 1, the developer writes it:** harness loop + tool registry, eval runner, approval claim and locks. **Never write this code for them.** Give a spec, test ideas and hints, then review it like a PR.
 - **Walkthrough, the agent writes it, then explains it:** SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Take the developer through the code section by section, discuss it, then 3 teach-back questions. Not merged before that.
-- **Tier 2, the agent writes it after the developer writes the tests:** tools, simulator logic, API endpoints, models. Then a teach-back: ask 3 questions before calling it done.
+- **Tier 2, the agent writes the tests first, then the code (ADR 0027):** tools, simulator logic, API endpoints, models. The developer reviews both. Then a teach-back: ask 3 questions before calling it done.
 - **Tier 3, the agent writes it:** tooling, CI, Docker, scaffolding, styling. Explain briefly.
 
 ## 7. Teaching
@@ -122,3 +122,4 @@ It's a **learning and portfolio project**: the developer must understand and def
 - At a task boundary, run `/compact` with a focus hint, or start a new session.
 - Use subagents for work whose output you only need the conclusion of (research, Tier 3 tasks).
 - **Before ending a session, update `docs/STATUS.md`** (done / in progress / next / open questions). The repo is the memory, not the chat.
+- **Before ending a session, also update the phase recap** `docs/learning/recaps/phase-N.md` (local only, gitignored; `phase-0.md` is the model): what we built, decisions, concepts learned, important details and traps, the developer's questions with answers, teach-back Q&A, mistakes and how they were caught. When the developer asks "what did we learn in phase N", answer from that file.

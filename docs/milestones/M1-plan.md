@@ -8,7 +8,7 @@ Goal: everything in [`M1.md`](M1.md) checked. Design: [`docs/decisions/`](../dec
 - **Executor** (ADR 0012 + the session decision of 2026-11-23):
   - **You** = the developer writes it, the main session mentors and reviews (Tier 1)
   - **Walkthrough** = the agent writes it, then takes the developer through the code, discusses it, and asks 3 teach-back questions before merge (ADR 0026)
-  - **Sub+review** = a subagent implements after the developer writes the tests, then review + teach-back in the main session (Tier 2)
+  - **Sub+review** = the agent writes the tests, then the code; then developer review + teach-back in the main session (Tier 2, ADR 0027)
   - **Sub** = a subagent implements, the main session verifies (Tier 3)
 - One fresh session per phase. Update `docs/STATUS.md` at the end of each session.
 

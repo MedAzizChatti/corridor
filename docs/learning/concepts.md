@@ -247,6 +247,27 @@ The coordinate system a geometry uses. **4326** = GPS latitude/longitude (WGS 84
 **Shapely**
 A Python library for geometry operations in memory. In Corridor it only *builds* hazard polygons from the weather grid. Querying happens in PostGIS.
 
+**(lon, lat) order**
+PostGIS points are (x, y) = (longitude, latitude): `ST_MakePoint(-75.17, 39.95)` is Philadelphia. Swap them and you get a valid point in Antarctica, with no error (PostGIS lab, exp. 1: 14,964 km off).
+
+**`ST_LineInterpolatePoint` / `ST_LineSubstring`**
+The inverses of `ST_LineLocatePoint`. `ST_LineInterpolatePoint(route, 0.4)` gives the point 40% of the way along. `ST_LineSubstring(route, 0.4, 0.5)` cuts the piece between two fractions, so `ST_Length(... ::geography)` gives the real metres between them. Used to snap a noisy GPS fix onto the road and to measure "metres to the exit".
+
+**Along-line fractions are planar, not metres**
+`ST_LineLocatePoint` on 4326 geometry measures fractions in flat degrees. `fraction × route length` is therefore only an estimate (PostGIS lab: 279 m off over 18.6 km). For real distances along a route, use `ST_LineSubstring` + geography length.
+
+**`&&` (bounding-box overlap)**
+True when two shapes' bounding boxes overlap. It's what the GiST index answers fast. `ST_Intersects` uses it as a first filter, then does the exact test. On its own, `&&` gives false positives (a road passing a storm's corner).
+
+**KNN operator `<->`**
+`ORDER BY a.geom <-> b.geom LIMIT 1` = "nearest first", and a GiST index can answer it without computing every distance. On 4326 geometry it orders by degrees, so return the real distance with `ST_Distance(::geography)`.
+
+**`EXPLAIN ANALYZE`**
+Runs the query and shows the plan Postgres chose (Seq Scan = read every row; Index / Bitmap Index Scan = use an index) and the real time. The way to *prove* an index is used, instead of hoping.
+
+**A cast hides the column from the index (expression index)**
+An index on `geom` only helps queries about `geom`. `ST_DWithin(geom::geography, ...)` asks about a different expression, so Postgres falls back to a Seq Scan (PostGIS lab, exp. 5: 254 ms vs 1.6 ms). Fixes: a `geography` column with its own index, or an *expression index*: `CREATE INDEX ... USING GIST ((geom::geography))`.
+
 ---
 
 ## Simulation

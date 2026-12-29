@@ -8,11 +8,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
-from app.models import Company, SimState, Truck
+from app.models import Company, Hazard, SimState, Truck
 from app.settings import get_settings
 
 router = APIRouter(prefix="/sim")
@@ -71,6 +71,15 @@ async def set_speed(change: SpeedChange, db: Db, slug: Slug) -> SimStatus:
     return SimStatus(tick=row.tick, sim_time=row.sim_time, speed=row.speed)
 
 
+def active_hazards(company_id, sim_time):
+    """The condition for "this hazard exists now". A future one stays hidden."""
+    return and_(
+        Hazard.company_id == company_id,
+        Hazard.issued_at <= sim_time,
+        Hazard.ends_at > sim_time,
+    )
+
+
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
 
@@ -89,6 +98,7 @@ async def position_events(sessions: SessionFactory, slug: str) -> AsyncIterator[
                 )
             ).one_or_none()
             trucks = []
+            hazards = []
             current = None if state is None else (state.company_id, state.tick, state.speed)
             if state is not None and current != last:
                 rows = await session.execute(
@@ -102,12 +112,20 @@ async def position_events(sessions: SessionFactory, slug: str) -> AsyncIterator[
                     .order_by(Truck.code)
                 )
                 trucks = [dict(row._mapping) for row in rows]
+                hazards = list(
+                    await session.scalars(
+                        select(Hazard.code)
+                        .where(active_hazards(state.company_id, state.sim_time))
+                        .order_by(Hazard.code)
+                    )
+                )
         if state is not None and current != last:
             data = {
                 "tick": state.tick,
                 "sim_time": state.sim_time.isoformat(),
                 "speed": state.speed,
                 "trucks": trucks,
+                "hazards": hazards,  # codes only: the page fetches shapes when this changes
             }
             yield f"id: {state.tick}\ndata: {json.dumps(data)}\n\n"
             last = current

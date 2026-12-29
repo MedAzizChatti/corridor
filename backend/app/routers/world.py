@@ -4,8 +4,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
-from app.models import Company, Route, Shipment, Warehouse
-from app.routers.sim import Db, Slug
+from app.models import Company, Hazard, Route, Shipment, SimState, Warehouse
+from app.routers.sim import Db, Slug, active_hazards, company_id_of
 
 router = APIRouter()
 
@@ -71,3 +71,31 @@ async def read_world(db: Db, slug: Slug) -> dict[str, Any]:
             [(geom, {"route_id": id_, "length_m": length}) for geom, id_, length in routes]
         ),
     }
+
+
+@router.get("/hazards")
+async def read_hazards(db: Db, slug: Slug) -> dict[str, Any]:
+    """The hazards that exist at the current simulated time."""
+    rows = await db.execute(
+        select(func.ST_AsGeoJSON(Hazard.geom), Hazard)
+        .join(SimState, SimState.company_id == Hazard.company_id)
+        .where(active_hazards(company_id_of(slug), SimState.sim_time))
+        .order_by(Hazard.code)
+    )
+    return feature_collection(
+        [
+            (
+                geom,
+                {
+                    "code": h.code,
+                    "name": h.name,
+                    "kind": h.kind,
+                    "threshold": h.threshold,
+                    "peak": h.peak,
+                    "issued_at": h.issued_at,
+                    "ends_at": h.ends_at,
+                },
+            )
+            for geom, h in rows
+        ]
+    )

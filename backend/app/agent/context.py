@@ -1,0 +1,63 @@
+"""What the model gets to see (ADR 0022). A pure function: same input, same messages."""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from app.agent.llm import Message
+
+MAX_TURNS = 10
+
+SYSTEM_PROMPT = """\
+You are Corridor, the dispatch assistant of a logistics company.
+Answer in the language of the user's last message.
+
+Rules:
+- Get every fact about trucks, shipments, orders, warehouses and hazards from a tool. Never guess.
+- Earlier results in this conversation may be out of date. Call the tool again for current data.
+- Use only codes that a tool returned or that the user wrote.
+- If you cannot tell what the user refers to, ask one short question.
+- If a tool returns an error, fix the arguments and try again, or say what you could not do."""
+
+
+@dataclass(frozen=True)
+class ArtifactRef:
+    id: str
+    type: str
+    summary: str
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One finished exchange. The tool calls in between are dropped on purpose."""
+
+    user: str
+    assistant: str
+    sim_time: datetime
+    artifacts: list[ArtifactRef] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class WorldHeader:
+    company: str
+    sim_time: datetime
+    timezone: str
+    display_units: str
+
+
+def build_messages(world: WorldHeader, turns: list[Turn], user_message: str) -> list[Message]:
+    header = (
+        f"Company: {world.company}\n"
+        f"Current time: {world.sim_time.isoformat()} (UTC). "
+        f"Show times to the user in {world.timezone}.\n"
+        f"Tools use SI units. Show {world.display_units} units to the user."
+    )
+    messages: list[Message] = [{"role": "system", "content": f"{SYSTEM_PROMPT}\n\n{header}"}]
+    for turn in turns[-MAX_TURNS:]:
+        answer = turn.assistant
+        if turn.artifacts:
+            listed = "\n".join(f"- {a.id} ({a.type}): {a.summary}" for a in turn.artifacts)
+            answer += f"\n\n[Results from {turn.sim_time.isoformat()}]\n{listed}"
+        messages.append({"role": "user", "content": turn.user})
+        messages.append({"role": "assistant", "content": answer})
+    messages.append({"role": "user", "content": user_message})
+    return messages

@@ -8,7 +8,7 @@ import httpx
 from sqlalchemy import func, select
 
 from app.db import SessionLocal, engine
-from app.models import Order, Shipment, Truck, Warehouse
+from app.models import Hazard, Order, Shipment, Truck, Warehouse
 from app.settings import get_settings
 from app.world.builder import build_world
 from app.world.routing import FakeRouter, OsrmRouter
@@ -25,7 +25,7 @@ async def main() -> None:
     async with httpx.AsyncClient() as client, SessionLocal() as session:
         router = FakeRouter() if args.fake_router else OsrmRouter(client, get_settings().osrm_url)
         company = await build_world(session, scenario, router)
-        for model in (Warehouse, Truck, Shipment, Order):
+        for model in (Warehouse, Truck, Shipment, Order, Hazard):
             count = select(func.count()).select_from(model).where(model.company_id == company.id)
             print(f"{model.__tablename__}: {await session.scalar(count)}")
         await session.commit()

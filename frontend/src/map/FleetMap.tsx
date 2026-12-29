@@ -11,8 +11,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState } from 'react'
 
 import type { TruckPosition } from '../api/sim'
-import type { World } from '../api/world'
-import { STATUS_COLORS } from './colors'
+import type { Hazards, World } from '../api/world'
+import { HAZARD_COLOR, STATUS_COLORS } from './colors'
 
 // MapLibre looks for its worker next to its own file, but Vite moves that file.
 setWorkerUrl(workerUrl)
@@ -30,7 +30,11 @@ function truckFeatures(trucks: TruckPosition[]): FeatureCollection<Point> {
   }
 }
 
-export function FleetMap({ world, trucks }: { world: World; trucks: TruckPosition[] }) {
+const NOTHING: FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+type Props = { world: World; trucks: TruckPosition[]; hazards: Hazards | null }
+
+export function FleetMap({ world, trucks, hazards }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -47,6 +51,21 @@ export function FleetMap({ world, trucks }: { world: World; trucks: TruckPositio
     map.addControl(new NavigationControl(), 'bottom-right')
 
     map.on('load', () => {
+      // Layers draw in the order they are added: hazards stay below roads and trucks.
+      map.addSource('hazards', { type: 'geojson', data: NOTHING })
+      map.addLayer({
+        id: 'hazards-fill',
+        type: 'fill',
+        source: 'hazards',
+        paint: { 'fill-color': HAZARD_COLOR, 'fill-opacity': 0.2 },
+      })
+      map.addLayer({
+        id: 'hazards-outline',
+        type: 'line',
+        source: 'hazards',
+        paint: { 'line-color': HAZARD_COLOR, 'line-width': 2 },
+      })
+
       map.addSource('routes', { type: 'geojson', data: world.routes })
       map.addLayer({
         id: 'routes',
@@ -103,6 +122,11 @@ export function FleetMap({ world, trucks }: { world: World; trucks: TruckPositio
     if (!ready) return
     mapRef.current?.getSource<GeoJSONSource>('trucks')?.setData(truckFeatures(trucks))
   }, [ready, trucks])
+
+  useEffect(() => {
+    if (!ready) return
+    mapRef.current?.getSource<GeoJSONSource>('hazards')?.setData(hazards ?? NOTHING)
+  }, [ready, hazards])
 
   return <div ref={container} className="h-full w-full" />
 }

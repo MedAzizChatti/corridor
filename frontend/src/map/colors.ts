@@ -3,3 +3,5 @@ export const STATUS_COLORS = {
   in_transit: '#2563eb',
   arrived: '#15803d',
 } as const
+
+export const HAZARD_COLOR = '#b91c1c'

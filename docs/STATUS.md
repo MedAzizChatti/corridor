@@ -3,7 +3,7 @@
 _Update this at the end of every session (CLAUDE.md §11). The repo is the memory, not the chat._
 
 **Last updated:** 2026-12-26
-**Current phase:** Phase 2 built, at stop 1 → Phase 3 (hazards) next
+**Current phase:** Phase 4, at stop 2 (the developer writes the harness)
 
 ## Done
 - Design session (grill-me): 25 ADRs in `docs/decisions/`, M1 definition of done (`docs/milestones/M1.md`), roadmap (`docs/milestones/M1-plan.md`), Phase 0 plan (`docs/plans/phase-0-setup.md`).
@@ -18,11 +18,15 @@ _Update this at the end of every session (CLAUDE.md §11). The repo is the memor
 
 - **Phase 2 built (2026-12-26):** world models + migration 0002, OSRM routes with a cache, seeded world builder (`uv run python -m app.world scenarios/us_east.yaml`), tick-driven simulator with one advisory-lock leader, live map over SSE. 41 backend + 9 frontend tests. Checked by hand: two backends → one clock; killing the leader → the other continues.
 
+- **Phase 3 built (2026-12-26):** the real Hurricane Sandy weather (Open-Meteo archive, 2012) recorded and replayed as a hazard polygon, on the map from 14:00 to 19:00 simulated UTC.
+- **Phase 4, the agent's part (2026-12-26):** model adapter + `ScriptedModel`, context builder, tables `threads` / `runs` / `run_steps` (migration 0004). 58 backend + 9 frontend tests in total.
+
 ## In progress
-- **Stop 1 (ADR 0028):** simulator walkthrough + Phase 2 teach-back, then the Phase 2 PR (`feat/world-models`).
+- **Stop 2 (ADR 0028):** the developer writes the tool registry, then the harness loop. Guide: `docs/plans/phase-4-agent-harness.md`. The stop 1 questions were moved here at the developer's request; they are at the end of the guide.
+- To commit: Phase 2 (`feat/world-models`), then Phase 3 + the Phase 4 foundations (`feat/hazards`).
 
 ## Next
-1. **Phase 3 (hazards):** write its plan, then build: Open-Meteo record/replay, polygons, map layer. Then Phase 4 up to stop 2 (the developer writes the tool registry + harness loop).
+1. **Phase 5 (S1: ask, get a map and a table):** read tools, artifacts and views, chat panel. Then stop 3: the developer writes the eval runner. Day-1 check there: the real daily limits of the free models.
 2. **Lab exercises, just in time (decision 2026-12-02: time pressure, build the app first):**
    - optional: PostGIS lab E1 + E2 (was: before Phase 3; not a stop point in ADR 0028)
    - before Phase 6 (approval claim, Tier 1): PostGIS lab E3 + E5. **A gate:** the approval's stale check is experiment 3.

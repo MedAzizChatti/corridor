@@ -1,0 +1,77 @@
+import json
+
+import httpx2 as httpx  # the HTTP library inside the OpenAI SDK
+import pytest
+from openai import AsyncOpenAI
+
+from app.agent.llm import Message, ModelReply, OpenAIModel, ScriptedModel, ToolCall
+
+USER: Message = {"role": "user", "content": "hi"}
+TOOL = {"type": "function", "function": {"name": "get_hazards", "parameters": {}}}
+
+
+def provider(message: dict, seen: list[dict]) -> OpenAIModel:
+    """A real OpenAI client whose network is replaced by a prepared answer."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={
+                "id": "x",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "real-model-name",
+                "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+            },
+        )
+
+    client = AsyncOpenAI(
+        base_url="https://llm.test/v1",
+        api_key="test",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    return OpenAIModel(client, "asked-model-name")
+
+
+async def test_text_reply_with_model_and_tokens() -> None:
+    seen: list[dict] = []
+    reply = await provider({"role": "assistant", "content": "hello"}, seen).complete([USER], [])
+
+    assert (reply.content, reply.tool_calls) == ("hello", [])
+    assert (reply.model, reply.prompt_tokens, reply.completion_tokens) == ("real-model-name", 11, 7)
+    assert "tools" not in seen[0]
+
+
+async def test_tool_calls_round_trip_through_the_history() -> None:
+    wire = {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [
+            {
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "get_hazards", "arguments": "{broken"},
+            }
+        ],
+    }
+    seen: list[dict] = []
+    reply = await provider(wire, seen).complete([USER], [TOOL])
+
+    assert reply.tool_calls == [ToolCall("c1", "get_hazards", "{broken")]  # passed on untouched
+    assert reply.as_message() == wire
+    assert seen[0]["tools"] == [TOOL]
+
+
+async def test_scripted_model_plays_replies_then_fails_loudly() -> None:
+    model = ScriptedModel([ModelReply(content="one"), TimeoutError("slow")])
+    history = [USER]
+
+    assert (await model.complete(history, [])).content == "one"
+    history.append(USER)
+    with pytest.raises(TimeoutError):
+        await model.complete(history, [])
+    with pytest.raises(AssertionError, match="call number 3"):
+        await model.complete(history, [])
+    assert [len(call) for call in model.calls] == [1, 2, 2]

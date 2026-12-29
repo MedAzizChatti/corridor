@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     database_url: str
     osrm_url: str = "https://router.project-osrm.org"
     sim_company_slug: str | None = None  # the world to simulate; None = no simulator
+    # Any OpenAI-compatible provider (ADR 0008). Empty = the agent is off.
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_model: str = ""
+    llm_api_key: str = ""
 
 
 @lru_cache

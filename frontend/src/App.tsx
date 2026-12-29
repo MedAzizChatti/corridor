@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { fetchHealth, type Health } from './api/health'
 import { setSpeed, type SimSnapshot, type Speed, subscribeSim, type TruckPosition } from './api/sim'
-import { fetchWorld, type World } from './api/world'
-import { STATUS_COLORS } from './map/colors'
+import { fetchHazards, fetchWorld, type Hazards, type World } from './api/world'
+import { HAZARD_COLOR, STATUS_COLORS } from './map/colors'
 import { FleetMap } from './map/FleetMap'
 
 const NO_TRUCKS: TruckPosition[] = []
@@ -51,12 +51,25 @@ export default function App() {
   const [world, setWorld] = useState<World | null | undefined>(undefined) // undefined = loading
   const [sim, setSim] = useState<SimSnapshot | null>(null)
   const [connected, setConnected] = useState(true)
+  const [hazards, setHazards] = useState<Hazards | null>(null)
 
   useEffect(() => {
     fetchHealth().then(setHealth)
     fetchWorld().then(setWorld)
     return subscribeSim(setSim, setConnected)
   }, [])
+
+  // The stream only says which hazards exist; download the shapes when that list changes.
+  const hazardCodes = sim?.hazards.join() ?? ''
+  useEffect(() => {
+    let stale = false
+    fetchHazards().then((next) => {
+      if (!stale) setHazards(next)
+    })
+    return () => {
+      stale = true
+    }
+  }, [hazardCodes])
 
   return (
     <div className="flex h-screen flex-col bg-white text-sm text-gray-900">
@@ -97,13 +110,19 @@ export default function App() {
             ))}
           </ul>
         )}
+        {world &&
+          hazards?.features.map(({ properties: hazard }) => (
+            <span key={hazard.code} className="font-medium" style={{ color: HAZARD_COLOR }}>
+              {hazard.name} until {localTime(hazard.ends_at, world.company.timezone)}
+            </span>
+          ))}
         <div className="ml-auto flex items-center gap-2">
           {!connected && <span className="text-red-700">Live data lost, reconnecting…</span>}
           <HealthBadge health={health} />
         </div>
       </header>
       <main className="min-h-0 flex-1">
-        {world && <FleetMap world={world} trucks={sim?.trucks ?? NO_TRUCKS} />}
+        {world && <FleetMap world={world} trucks={sim?.trucks ?? NO_TRUCKS} hazards={hazards} />}
         {world === null && (
           <p className="p-8">
             No world to show. Build one with{' '}

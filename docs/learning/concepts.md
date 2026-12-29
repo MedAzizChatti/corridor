@@ -453,3 +453,23 @@ A function with one `yield`: code before it runs at startup, code after it at sh
 
 **Server-Sent Events (SSE)**
 One long HTTP response made of text events: `id: 7`, `data: {...}`, then a blank line. The browser's `EventSource` reconnects by itself. Lines starting with `:` are comments, used as keepalive.
+
+## Hazards and the agent's foundations (Phases 3 and 4)
+
+**Record and replay**
+Fetch real data once, save it in a file, and always read the file. The Sandy storm comes from `scenarios/weather/sandy_2012.json`, so tests and demos never depend on a weather service.
+
+**Thresholding a grid into a polygon**
+Keep the cells whose value passes a limit, draw each as a square, and merge the squares that touch (`unary_union`). Example: `hazard_area` in `app/world/hazards.py`.
+
+**State from time, not from events**
+The storm is a row with `issued_at` and `ends_at`; "is it here now?" is `issued_at <= now AND ends_at > now`. Nothing has to fire, so nothing can be missed after a restart.
+
+**Tool call**
+The model cannot run anything. It answers with a name and arguments as text; our code validates them, runs the function and sends back the result.
+
+**Scripted model (a fake)**
+A stand-in for the language model that plays back prepared replies. Harness tests become fast, free and always the same.
+
+**Compact thread memory**
+The model remembers nothing between calls. We resend the last 10 questions and answers plus references to results, and drop the raw tool data, which is long and out of date.

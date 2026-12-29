@@ -2,10 +2,12 @@
 
 from datetime import UTC
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 import yaml
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+UtcDatetime = Annotated[AwareDatetime, AfterValidator(lambda t: t.astimezone(UTC))]
 
 
 class Spec(BaseModel):
@@ -40,19 +42,34 @@ class ShipmentSpec(Spec):
     customers: list[str] = Field(min_length=1)
 
 
+class HazardSpec(Spec):
+    """Replay a slice of a weather recording as a hazard."""
+
+    code: str
+    name: str
+    kind: Literal["wind", "rain"]
+    threshold: float = Field(gt=0)
+    issued_at: UtcDatetime  # simulated time
+    ends_at: UtcDatetime
+    recording: str  # a file in scenarios/weather/
+    recorded_at: UtcDatetime  # the moment in the recording that plays at issued_at
+
+    @model_validator(mode="after")
+    def ends_after_issued(self) -> Self:
+        if self.ends_at <= self.issued_at:
+            raise ValueError(f"hazard {self.code} ends before it is issued")
+        return self
+
+
 class Scenario(Spec):
     slug: str
     seed: int
-    start_time: AwareDatetime
+    start_time: UtcDatetime
     company: CompanySpec
     warehouses: list[WarehouseSpec] = Field(min_length=2)
     fleet: FleetSpec
     shipments: ShipmentSpec
-
-    @field_validator("start_time")
-    @classmethod
-    def to_utc(cls, value: AwareDatetime) -> AwareDatetime:
-        return value.astimezone(UTC)
+    hazards: list[HazardSpec] = []
 
     @model_validator(mode="after")
     def warehouses_are_inside_the_area(self) -> Self:

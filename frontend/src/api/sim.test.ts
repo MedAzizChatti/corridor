@@ -9,6 +9,7 @@ describe('parseSnapshot', () => {
       sim_time: '2026-10-29T12:03:00+00:00',
       speed: 1,
       trucks: [{ code: 'T01', lon: -75.1, lat: 40, status: 'idle' }],
+      hazards: ['STORM'],
     }
     expect(parseSnapshot(JSON.stringify(snapshot))).toEqual(snapshot)
   })

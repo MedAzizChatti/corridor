@@ -12,6 +12,8 @@ export type SimSnapshot = {
   sim_time: string
   speed: Speed
   trucks: TruckPosition[]
+  /** Codes of the hazards that exist now. Their shapes come from /api/hazards. */
+  hazards: string[]
 }
 
 /** null for anything that is not a snapshot, so one bad event cannot break the page. */

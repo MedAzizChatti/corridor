@@ -52,3 +52,8 @@ Format:
 - Leader failover: two backends, one clock. Killed the leader with `taskkill /F`; the other continued from the saved tick within the 5 s retry.
 - Numbers: 24 trucks, 17 cached OSRM routes (137 to 876 km). First world build 6 s, rebuild from cache under 2 s. A tick is 5 SQL statements for 3 trucks or for 30.
 - Lesson: a green test suite does not replace opening the page.
+
+## 2026-12-26 — Phase 3: a real storm
+- The US storm is Hurricane Sandy (Open-Meteo archive, 792 points, 19 hours, 176 KB file).
+- Problem: over the full day the storm covers Philadelphia, but the demo reroutes trucks *to* Philadelphia. Used the real hours 14:00 to 19:00 UTC, when New York was hit and Philadelphia was not yet. A test guards this.
+- Limitation: the archive is a coarse 0.25 degree grid, so local peaks are smoothed. Derived zones are our estimate, not official warnings (ADR 0003).

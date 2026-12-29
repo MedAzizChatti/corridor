@@ -2,14 +2,19 @@
 
 import random
 from datetime import timedelta
+from pathlib import Path
 
 from geoalchemy2 import WKTElement
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Company, Order, Shipment, SimState, Truck, Warehouse
+from app.models import Company, Hazard, Order, Shipment, SimState, Truck, Warehouse
+from app.world.hazards import hazard_area
 from app.world.routing import Router, get_or_fetch_route
 from app.world.scenario import Scenario
+from app.world.weather import load_recording
+
+WEATHER_DIR = Path(__file__).parents[2] / "scenarios" / "weather"
 
 
 async def build_world(session: AsyncSession, scenario: Scenario, router: Router) -> Company:
@@ -101,5 +106,27 @@ async def build_world(session: AsyncSession, scenario: Scenario, router: Router)
                     due_at=shipment.planned_arrival_at + slack,
                 )
             )
+
+    for hazard in scenario.hazards:
+        area = hazard_area(
+            load_recording(WEATHER_DIR / hazard.recording),
+            hazard.kind,
+            hazard.threshold,
+            hazard.recorded_at,
+            hazard.recorded_at + (hazard.ends_at - hazard.issued_at),
+        )
+        session.add(
+            Hazard(
+                company_id=company.id,
+                code=hazard.code,
+                name=hazard.name,
+                kind=hazard.kind,
+                threshold=hazard.threshold,
+                peak=area.peak,
+                issued_at=hazard.issued_at,
+                ends_at=hazard.ends_at,
+                geom=WKTElement(area.shape.wkt, srid=4326),
+            )
+        )
     await session.flush()
     return company

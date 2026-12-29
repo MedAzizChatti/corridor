@@ -137,3 +137,25 @@ class SimState(Base):
     tick: Mapped[int] = mapped_column(default=0)
     sim_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     speed: Mapped[int] = mapped_column(default=1)
+
+
+class Hazard(Base):
+    """A dangerous area. It exists for the world from issued_at until ends_at (simulated time)."""
+
+    __tablename__ = "hazards"
+    __table_args__ = (
+        UniqueConstraint("company_id", "code"),
+        CheckConstraint("kind IN ('wind', 'rain')", name="kind"),
+        CheckConstraint("ends_at > issued_at", name="ends_after_issued"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = company_fk()
+    code: Mapped[str]
+    name: Mapped[str]
+    kind: Mapped[str]
+    threshold: Mapped[float]  # wind: gust in m/s; rain: mm per hour
+    peak: Mapped[float]  # the worst value inside the area, same unit
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    geom: Mapped[Geom] = mapped_column(Geometry("MULTIPOLYGON", srid=4326))

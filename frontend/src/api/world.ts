@@ -1,4 +1,4 @@
-import type { FeatureCollection, LineString, Point } from 'geojson'
+import type { FeatureCollection, LineString, MultiPolygon, Point } from 'geojson'
 
 export type World = {
   company: {
@@ -12,12 +12,28 @@ export type World = {
   routes: FeatureCollection<LineString, { route_id: number; length_m: number }>
 }
 
-/** Never throws: null means the world could not be loaded. */
-export async function fetchWorld(): Promise<World | null> {
+export type Hazards = FeatureCollection<
+  MultiPolygon,
+  {
+    code: string
+    name: string
+    kind: 'wind' | 'rain'
+    threshold: number
+    peak: number
+    issued_at: string
+    ends_at: string
+  }
+>
+
+/** Never throws: null means it could not be loaded. */
+async function getJson<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch('/api/world')
-    return res.ok ? ((await res.json()) as World) : null
+    const res = await fetch(path)
+    return res.ok ? ((await res.json()) as T) : null
   } catch {
     return null
   }
 }
+
+export const fetchWorld = () => getJson<World>('/api/world')
+export const fetchHazards = () => getJson<Hazards>('/api/hazards')

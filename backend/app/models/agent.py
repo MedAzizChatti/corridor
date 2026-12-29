@@ -1,0 +1,65 @@
+"""Conversations and agent runs. A run is a state machine; its steps are never changed."""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base
+
+# Real time, for debugging only. World logic uses sim_time.
+REAL_NOW = text("now()")
+
+
+class Thread(Base):
+    __tablename__ = "threads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+
+
+class Run(Base):
+    """One user message and everything the agent did to answer it."""
+
+    __tablename__ = "runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('running', 'awaiting_approval', 'completed', 'failed', 'cancelled')",
+            name="status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(default="running")
+    user_message: Mapped[str]
+    answer: Mapped[str | None]
+    error: Mapped[str | None]  # why it failed
+    sim_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=REAL_NOW)
+
+
+class RunStep(Base):
+    """One model call or one tool call. The log is both the run's memory and its trace."""
+
+    __tablename__ = "run_steps"
+    __table_args__ = (
+        UniqueConstraint("run_id", "seq"),
+        CheckConstraint("kind IN ('model', 'tool', 'approval', 'error')", name="kind"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"))
+    seq: Mapped[int]  # 1, 2, 3... inside the run
+    kind: Mapped[str]
+    # The exact chat message this step added. Reading them in order rebuilds the history.
+    message: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    model: Mapped[str | None]
+    prompt_tokens: Mapped[int | None]
+    completion_tokens: Mapped[int | None]
+    latency_ms: Mapped[int | None]
+    tool_name: Mapped[str | None]
+    error: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=REAL_NOW)

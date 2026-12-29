@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
 from app.models import Company, Hazard, Route, Shipment, SimState, Warehouse
-from app.routers.sim import Db, Slug, active_hazards, company_id_of
+from app.routers.sim import Db, Slug, company_id_of
+from app.world.queries import active_hazards
 
 router = APIRouter()
 

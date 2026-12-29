@@ -471,5 +471,32 @@ The model cannot run anything. It answers with a name and arguments as text; our
 **Scripted model (a fake)**
 A stand-in for the language model that plays back prepared replies. Harness tests become fast, free and always the same.
 
+**Tool registry**
+A table from tool name to function, with a Pydantic model for the arguments. Same job as a FastAPI router. Example: `app/agent/registry.py`.
+
+**Agent loop (harness)**
+Ask the model, run the tools it wants, add the results to the conversation, ask again, until it answers or a limit stops it. Example: `_loop` in `app/agent/harness.py`.
+
+**Artifact reference**
+The tool saves its full result and the model only gets an id like `a_12` and a summary. The page loads the data by id, so the model cannot change it. Example: `save` in `app/agent/tools.py`.
+
+**Graceful fallback**
+When the model's choice of views is invalid, we show default views instead of an error. Example: `choose_views` in `app/agent/answer.py`.
+
+**202 Accepted + background task**
+The request only saves the question and returns an id. The work continues in the background, and the page follows it. Keep a reference to the task, because asyncio does not.
+
+**Effect cleanup (React)**
+Whatever a `useEffect` function returns is called later as its cleanup. An arrow function without braces returns by accident.
+
+**Errors as data, bugs as exceptions**
+A mistake the caller can fix is returned as a normal result (`ToolError` becomes text for the model). A mistake of ours raises, so it is never hidden.
+
+**Aborted transaction**
+After one failed query, PostgreSQL refuses every other query in that transaction until `ROLLBACK`. So the harness rolls back before it saves `failed`.
+
+**Mutation check**
+Break the code on purpose and see if a test fails. If none does, the tests were not protecting that line.
+
 **Compact thread memory**
 The model remembers nothing between calls. We resend the last 10 questions and answers plus references to results, and drop the raw tool data, which is long and out of date.

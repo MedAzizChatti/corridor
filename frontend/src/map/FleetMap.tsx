@@ -8,11 +8,12 @@ import {
   setWorkerUrl,
 } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import type { TruckPosition } from '../api/sim'
 import type { Hazards, World } from '../api/world'
-import { HAZARD_COLOR, STATUS_COLORS } from './colors'
+import { FOCUS_COLOR, HAZARD_COLOR, STATUS_COLORS } from './colors'
+import { boxAround, type Focus } from './focus'
 
 // MapLibre looks for its worker next to its own file, but Vite moves that file.
 setWorkerUrl(workerUrl)
@@ -32,9 +33,15 @@ function truckFeatures(trucks: TruckPosition[]): FeatureCollection<Point> {
 
 const NOTHING: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-type Props = { world: World; trucks: TruckPosition[]; hazards: Hazards | null }
+type Props = {
+  world: World
+  trucks: TruckPosition[]
+  hazards: Hazards | null
+  /** What the assistant's answer points at. */
+  focus: Focus | null
+}
 
-export function FleetMap({ world, trucks, hazards }: Props) {
+export function FleetMap({ world, trucks, hazards, focus }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -74,6 +81,14 @@ export function FleetMap({ world, trucks, hazards }: Props) {
         paint: { 'line-color': '#475569', 'line-width': 2, 'line-opacity': 0.5 },
       })
 
+      map.addLayer({
+        id: 'routes-focus',
+        type: 'line',
+        source: 'routes',
+        filter: ['in', ['get', 'route_id'], ['literal', []]],
+        paint: { 'line-color': FOCUS_COLOR, 'line-width': 4 },
+      })
+
       map.addSource('warehouses', { type: 'geojson', data: world.warehouses })
       map.addLayer({
         id: 'warehouses',
@@ -89,6 +104,13 @@ export function FleetMap({ world, trucks, hazards }: Props) {
       })
 
       map.addSource('trucks', { type: 'geojson', data: truckFeatures([]) })
+      map.addLayer({
+        id: 'trucks-focus',
+        type: 'circle',
+        source: 'trucks',
+        filter: ['in', ['get', 'code'], ['literal', []]],
+        paint: { 'circle-radius': 12, 'circle-color': FOCUS_COLOR },
+      })
       map.addLayer({
         id: 'trucks',
         type: 'circle',
@@ -127,6 +149,31 @@ export function FleetMap({ world, trucks, hazards }: Props) {
     if (!ready) return
     mapRef.current?.getSource<GeoJSONSource>('hazards')?.setData(hazards ?? NOTHING)
   }, [ready, hazards])
+
+  // An effect event reads the latest trucks and hazards without running again when they move.
+  const zoomTo = useEffectEvent((target: Focus) => {
+    const box = boxAround([
+      ...trucks.filter((t) => target.trucks.includes(t.code)).map((t) => [t.lon, t.lat]),
+      ...world.warehouses.features
+        .filter((f) => target.warehouses.includes(f.properties.code))
+        .map((f) => f.geometry.coordinates),
+      ...world.routes.features
+        .filter((f) => target.routes.includes(f.properties.route_id))
+        .flatMap((f) => f.geometry.coordinates),
+      ...(hazards?.features ?? [])
+        .filter((f) => target.hazards.includes(f.properties.code))
+        .flatMap((f) => f.geometry.coordinates.flat(2)),
+    ])
+    if (box) mapRef.current?.fitBounds(box, { padding: 60, maxZoom: 10 })
+  })
+
+  useEffect(() => {
+    if (!ready) return
+    const map = mapRef.current
+    map?.setFilter('trucks-focus', ['in', ['get', 'code'], ['literal', focus?.trucks ?? []]])
+    map?.setFilter('routes-focus', ['in', ['get', 'route_id'], ['literal', focus?.routes ?? []]])
+    if (focus) zoomTo(focus)
+  }, [ready, focus])
 
   return <div ref={container} className="h-full w-full" />
 }

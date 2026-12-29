@@ -83,8 +83,8 @@ It's a **learning and portfolio project**: the developer must understand and def
 
 ## 6. Who writes the code (ADR 0012, Tier 1 list from ADR 0026)
 - **Tier 1, the developer writes it:** harness loop + tool registry, eval runner, approval claim and locks. **Never write this code for them.** Give a spec, test ideas and hints, then review it like a PR.
-- **Walkthrough, the agent writes it, then explains it:** SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Take the developer through the code section by section, discuss it, then 3 teach-back questions. Not merged before that.
-- **Tier 2, the agent writes the tests first, then the code (ADR 0027):** tools, simulator logic, API endpoints, models. The developer reviews both. Then a teach-back: ask 3 questions before calling it done.
+- **Walkthrough, the agent writes it, then explains it:** SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Explained at the next stop point (ADR 0028).
+- **Tier 2, the agent writes the tests first, then the code (ADR 0027):** tools, simulator logic, API endpoints, models. Teach-back at the next stop point.
 - **Tier 3, the agent writes it:** tooling, CI, Docker, scaffolding, styling. Explain briefly.
 
 ## 7. Teaching
@@ -111,7 +111,8 @@ It's a **learning and portfolio project**: the developer must understand and def
 - Assert invariants ("never overbooked"), not incidental outcomes ("P2 wins").
 
 ## 10. Process
-- One branch and one PR per task. Commit messages: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
+- **Stop only at the five points in ADR 0028.** Between them, keep building.
+- One branch and one PR per phase. Commit messages: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - A new design decision gets a new ADR (copy `docs/decisions/template.md`). Accepted ADRs are never edited, only superseded.
 - Failures, fixes and numbers go in `docs/journal.md`.
 - **The M1 scope is closed.** New ideas go to the M2 list in `docs/milestones/M1.md`.

@@ -3,7 +3,7 @@
 _Update this at the end of every session (CLAUDE.md §11). The repo is the memory, not the chat._
 
 **Last updated:** 2026-12-26
-**Current phase:** Phase 1 lab built (exercises deferred) → Phase 2 (world + simulator) next
+**Current phase:** Phase 2 built, at stop 1 → Phase 3 (hazards) next
 
 ## Done
 - Design session (grill-me): 25 ADRs in `docs/decisions/`, M1 definition of done (`docs/milestones/M1.md`), roadmap (`docs/milestones/M1-plan.md`), Phase 0 plan (`docs/plans/phase-0-setup.md`).
@@ -16,16 +16,18 @@ _Update this at the end of every session (CLAUDE.md §11). The repo is the memor
 
 - **Phase 1 lab built (2026-12-02):** `labs/postgis-lab` (5 experiments, 13 tests green, 5 exercise checks skipped), plan `docs/plans/phase-1-postgis-lab.md`, new Geospatial entries in `concepts.md`.
 
+- **Phase 2 built (2026-12-26):** world models + migration 0002, OSRM routes with a cache, seeded world builder (`uv run python -m app.world scenarios/us_east.yaml`), tick-driven simulator with one advisory-lock leader, live map over SSE. 41 backend + 9 frontend tests. Checked by hand: two backends → one clock; killing the leader → the other continues.
+
 ## In progress
-- Branch `feat/postgis-lab`: lab committed; to push and merge (this PR also brings in the earlier docs commit `70664f0`, missing from main).
+- **Stop 1 (ADR 0028):** simulator walkthrough + Phase 2 teach-back, then the Phase 2 PR (`feat/world-models`).
 
 ## Next
-1. **Phase 2:** plan written (`docs/plans/phase-2-world-simulator.md`). Start with Task 1 (world models + migration 0002). The agent now writes the Tier 2 tests (ADR 0027).
+1. **Phase 3 (hazards):** write its plan, then build: Open-Meteo record/replay, polygons, map layer. Then Phase 4 up to stop 2 (the developer writes the tool registry + harness loop).
 2. **Lab exercises, just in time (decision 2026-12-02: time pressure, build the app first):**
-   - before Phase 3 (hazards): PostGIS lab E1 + E2
+   - optional: PostGIS lab E1 + E2 (was: before Phase 3; not a stop point in ADR 0028)
    - before Phase 6 (approval claim, Tier 1): PostGIS lab E3 + E5. **A gate:** the approval's stale check is experiment 3.
    - anytime / optional: E4, race-lab and n-plus-one exercises, POS `add_order` race + N+1 fix.
-   - The PostGIS teach-back (explain each function in your own words) happens before Phase 3.
+   - The PostGIS teach-back is part of stop 5 (final review).
 
 ## Open questions
 - None blocking. Deferred: deployment (M2).

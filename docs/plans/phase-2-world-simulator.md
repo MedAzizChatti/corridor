@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 > **Executors (M1-plan.md, Phase 2; CLAUDE.md §6):**
-> - Tasks 1–3 are **Tier 2**: the agent writes the tests listed in each task, then implements, then the developer reviews both, then a 3-question teach-back (ADR 0027, 2026-12-26). Steps below marked "developer" for writing tests are now the agent's.
+> - Tasks 1–3 are **Tier 2**: the agent writes the tests listed in each task, then implements, and the teach-back for all of Phase 2 happens once, at the end (ADR 0028, 2026-12-26). One branch for the phase: `feat/world-models`. Steps below marked "developer" for writing tests are now the agent's.
 > - Task 4 is a **walkthrough** (ADR 0026): the agent writes code *and* tests, then takes the developer through it section by section, then 3 teach-back questions. Not merged before that.
 > - Task 5 is **Tier 3**: the agent builds it and explains it briefly.
 > **Git:** one branch + one PR per task (names given per task). The developer runs every git command. "Commit" steps mean: stop and hand over the message. Before Task 1: merge `feat/postgis-lab` and the stray commit `70664f0` into `main` (STATUS.md), then branch from `main`.

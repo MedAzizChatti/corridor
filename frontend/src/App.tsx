@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 
 import { fetchHealth, type Health } from './api/health'
+import { setSpeed, type SimSnapshot, type Speed, subscribeSim, type TruckPosition } from './api/sim'
+import { fetchWorld, type World } from './api/world'
+import { STATUS_COLORS } from './map/colors'
+import { FleetMap } from './map/FleetMap'
+
+const NO_TRUCKS: TruckPosition[] = []
 
 function HealthBadge({ health }: { health: Health | null }) {
   if (health === null) {
@@ -23,17 +29,89 @@ function HealthBadge({ health }: { health: Health | null }) {
   )
 }
 
+const SPEEDS: { value: Speed; label: string }[] = [
+  { value: 0, label: 'Pause' },
+  { value: 1, label: '×1' },
+  { value: 10, label: '×10' },
+]
+
+const STATUS_LABELS = { idle: 'Waiting', in_transit: 'On the road', arrived: 'Arrived' } as const
+const STATUSES = ['idle', 'in_transit', 'arrived'] as const
+
+function localTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(iso))
+}
+
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null)
+  const [world, setWorld] = useState<World | null | undefined>(undefined) // undefined = loading
+  const [sim, setSim] = useState<SimSnapshot | null>(null)
+  const [connected, setConnected] = useState(true)
 
   useEffect(() => {
     fetchHealth().then(setHealth)
+    fetchWorld().then(setWorld)
+    return subscribeSim(setSim, setConnected)
   }, [])
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white">
-      <h1 className="text-3xl font-semibold text-gray-900">Corridor</h1>
-      <HealthBadge health={health} />
-    </main>
+    <div className="flex h-screen flex-col bg-white text-sm text-gray-900">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 px-4 py-2">
+        <h1 className="text-lg font-semibold">Corridor</h1>
+        {world && <span className="text-gray-600">{world.company.name}</span>}
+        {world && sim && (
+          <span className="tabular-nums">{localTime(sim.sim_time, world.company.timezone)}</span>
+        )}
+        {sim && (
+          <div className="flex gap-1" role="group" aria-label="Simulation speed">
+            {SPEEDS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={sim.speed === value}
+                onClick={() => setSpeed(value)}
+                className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-100 aria-pressed:border-gray-900 aria-pressed:bg-gray-900 aria-pressed:text-white"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {sim && (
+          <ul className="flex gap-4">
+            {STATUSES.map((status) => (
+              <li key={status} className="flex items-center gap-1.5">
+                <span
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: STATUS_COLORS[status] }}
+                />
+                {STATUS_LABELS[status]}{' '}
+                <span className="tabular-nums">
+                  {sim.trucks.filter((truck) => truck.status === status).length}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {!connected && <span className="text-red-700">Live data lost, reconnecting…</span>}
+          <HealthBadge health={health} />
+        </div>
+      </header>
+      <main className="min-h-0 flex-1">
+        {world && <FleetMap world={world} trucks={sim?.trucks ?? NO_TRUCKS} />}
+        {world === null && (
+          <p className="p-8">
+            No world to show. Build one with{' '}
+            <code>uv run python -m app.world scenarios/us_east.yaml</code>, set{' '}
+            <code>SIM_COMPANY_SLUG</code>, then reload.
+          </p>
+        )}
+      </main>
+    </div>
   )
 }

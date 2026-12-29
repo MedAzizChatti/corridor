@@ -58,10 +58,10 @@ Goal: everything in [`M1.md`](M1.md) checked. Design: [`docs/decisions/`](../dec
 | Task | Executor |
 |---|---|
 | LLM adapter (OpenAI-compatible, config-switched) + `ScriptedModel` | Sub+review |
-| **Tool registry (Pydantic schemas, validation errors fed back to the model)** | **You** |
-| **Harness loop + run state + `run_steps` (max steps, guardrails)** | **You** |
+| **Tool registry (Pydantic schemas, validation errors fed back to the model)** | Walkthrough (ADR 0029) |
+| **Harness loop + run state + `run_steps` (max steps, guardrails)** | Walkthrough (ADR 0029) |
 | **Context builder (compact thread memory)** | Walkthrough (ADR 0026) |
-| Harness tests (layer 2) with `ScriptedModel` | You write them |
+| Harness tests (layer 2) with `ScriptedModel` | Agent (ADR 0029) |
 
 **Done when:** a scripted run calls 2 tools and finishes; malformed args get corrected; max steps stops a loop; all in CI with no network.
 

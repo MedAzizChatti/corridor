@@ -2,8 +2,8 @@
 
 _Update this at the end of every session (CLAUDE.md §11). The repo is the memory, not the chat._
 
-**Last updated:** 2026-12-26
-**Current phase:** Phase 4, at stop 2 (the developer writes the harness)
+**Last updated:** 2026-12-29
+**Current phase:** Phase 4, walkthrough of the harness (ADR 0029)
 
 ## Done
 - Design session (grill-me): 25 ADRs in `docs/decisions/`, M1 definition of done (`docs/milestones/M1.md`), roadmap (`docs/milestones/M1-plan.md`), Phase 0 plan (`docs/plans/phase-0-setup.md`).
@@ -20,10 +20,12 @@ _Update this at the end of every session (CLAUDE.md §11). The repo is the memor
 
 - **Phase 3 built (2026-12-26):** the real Hurricane Sandy weather (Open-Meteo archive, 2012) recorded and replayed as a hazard polygon, on the map from 14:00 to 19:00 simulated UTC.
 - **Phase 4, the agent's part (2026-12-26):** model adapter + `ScriptedModel`, context builder, tables `threads` / `runs` / `run_steps` (migration 0004). 58 backend + 9 frontend tests in total.
+- **Phase 4 harness (2026-12-29):** tool registry + agent loop, written by the agent (ADR 0029). 81 backend tests.
 
 ## In progress
-- **Stop 2 (ADR 0028):** the developer writes the tool registry, then the harness loop. Guide: `docs/plans/phase-4-agent-harness.md`. The stop 1 questions were moved here at the developer's request; they are at the end of the guide.
-- To commit: Phase 2 (`feat/world-models`), then Phase 3 + the Phase 4 foundations (`feat/hazards`).
+- **Stop 2:** walkthrough of `registry.py` and `harness.py`, then the teach-back questions.
+- To commit: the harness, on `feat/hazards`.
+- Known limits: a killed process leaves its run `running` (resume, Phase 6); no retries or fallback model yet (Phase 8).
 
 ## Next
 1. **Phase 5 (S1: ask, get a map and a table):** read tools, artifacts and views, chat panel. Then stop 3: the developer writes the eval runner. Day-1 check there: the real daily limits of the free models.

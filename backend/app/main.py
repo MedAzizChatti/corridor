@@ -6,7 +6,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.routers import health, sim, world
+from app.routers import health, runs, sim, world
 from app.settings import get_settings
 from app.sim.leader import run_leader
 
@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     api.include_router(health.router)
     api.include_router(sim.router)
     api.include_router(world.router)
+    api.include_router(runs.router)
     app.include_router(api)
 
     return app

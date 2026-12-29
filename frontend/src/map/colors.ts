@@ -5,3 +5,4 @@ export const STATUS_COLORS = {
 } as const
 
 export const HAZARD_COLOR = '#b91c1c'
+export const FOCUS_COLOR = '#d97706'

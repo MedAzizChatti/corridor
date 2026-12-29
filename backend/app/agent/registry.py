@@ -27,6 +27,7 @@ class ToolContext:
 
     session: AsyncSession
     company_id: int
+    run_id: int  # the run that owns the results a tool saves
     sim_time: datetime
 
 

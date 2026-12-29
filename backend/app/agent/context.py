@@ -16,7 +16,13 @@ Rules:
 - Earlier results in this conversation may be out of date. Call the tool again for current data.
 - Use only codes that a tool returned or that the user wrote.
 - If you cannot tell what the user refers to, ask one short question.
-- If a tool returns an error, fix the arguments and try again, or say what you could not do."""
+- If a tool returns an error, fix the arguments and try again, or say what you could not do.
+
+Tools save their full result as an artifact with an id like a_12, which the page can show.
+When you are done, reply with only this JSON:
+{"message": "...", "views": [{"type": "map", "artifacts": ["a_12"]}]}
+- message: 1 to 3 sentences. Do not list what a view already shows.
+- views: "map" takes one or more artifacts, "table" takes exactly one. Use [] if none is needed."""
 
 
 @dataclass(frozen=True)

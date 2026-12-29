@@ -8,12 +8,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
 from app.models import Company, Hazard, SimState, Truck
 from app.settings import get_settings
+from app.world.queries import active_hazards
 
 router = APIRouter(prefix="/sim")
 
@@ -69,15 +70,6 @@ async def set_speed(change: SpeedChange, db: Db, slug: Slug) -> SimStatus:
         raise HTTPException(404, f"no world '{slug}': build it first")
     await db.commit()
     return SimStatus(tick=row.tick, sim_time=row.sim_time, speed=row.speed)
-
-
-def active_hazards(company_id, sim_time):
-    """The condition for "this hazard exists now". A future one stays hidden."""
-    return and_(
-        Hazard.company_id == company_id,
-        Hazard.issued_at <= sim_time,
-        Hazard.ends_at > sim_time,
-    )
 
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]

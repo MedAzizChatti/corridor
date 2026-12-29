@@ -13,6 +13,7 @@ from app.agent.registry import Tool, ToolArgs, ToolContext, ToolError, ToolRegis
 CTX = ToolContext(
     session=cast(AsyncSession, None),  # the fake tool never touches the database
     company_id=1,
+    run_id=1,
     sim_time=datetime(2026, 10, 29, 14, tzinfo=UTC),
 )
 

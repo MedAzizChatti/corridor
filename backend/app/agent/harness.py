@@ -8,6 +8,7 @@ from time import perf_counter  # a stopwatch for latency, not a clock (ADR 0021)
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.answer import Answer, present
 from app.agent.llm import Message, Model
 from app.agent.registry import ToolContext, ToolRegistry
 from app.models import Run, RunStep
@@ -30,7 +31,8 @@ async def run_agent(
     """Drive a committed, running `run` to its end. The result is on the row, never raised."""
     session, run_id = ctx.session, run.id  # after a rollback, reading run.id would need a query
     try:
-        answer = await _loop(run_id, model, registry, messages, ctx, max_steps)
+        text = await _loop(run_id, model, registry, messages, ctx, max_steps)
+        answer = await present(session, run_id, text)
     except Exception as exc:
         await session.rollback()  # a broken transaction refuses every query until this
         reason = str(exc) if isinstance(exc, RunFailed) else f"{type(exc).__name__}: {exc}"
@@ -99,13 +101,18 @@ async def _finish(
     session: AsyncSession,
     run_id: int,
     status: str,
-    answer: str | None = None,
+    answer: Answer | None = None,
     error: str | None = None,
 ) -> None:
     await session.execute(
         update(Run)
         .where(Run.id == run_id, Run.status == "running")  # never overwrite a cancelled run
-        .values(status=status, answer=answer, error=error)
+        .values(
+            status=status,
+            answer=answer and answer.message,
+            views=answer and answer.views,
+            error=error,
+        )
         .execution_options(synchronize_session=False)
     )
     await session.commit()

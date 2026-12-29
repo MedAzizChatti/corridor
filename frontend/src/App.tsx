@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { fetchHealth, type Health } from './api/health'
 import { setSpeed, type SimSnapshot, type Speed, subscribeSim, type TruckPosition } from './api/sim'
 import { fetchHazards, fetchWorld, type Hazards, type World } from './api/world'
+import { ChatPanel } from './chat/ChatPanel'
 import { HAZARD_COLOR, STATUS_COLORS } from './map/colors'
 import { FleetMap } from './map/FleetMap'
+import type { Focus } from './map/focus'
 
 const NO_TRUCKS: TruckPosition[] = []
 
@@ -52,6 +54,7 @@ export default function App() {
   const [sim, setSim] = useState<SimSnapshot | null>(null)
   const [connected, setConnected] = useState(true)
   const [hazards, setHazards] = useState<Hazards | null>(null)
+  const [focus, setFocus] = useState<Focus | null>(null)
 
   useEffect(() => {
     fetchHealth().then(setHealth)
@@ -121,8 +124,22 @@ export default function App() {
           <HealthBadge health={health} />
         </div>
       </header>
-      <main className="min-h-0 flex-1">
-        {world && <FleetMap world={world} trucks={sim?.trucks ?? NO_TRUCKS} hazards={hazards} />}
+      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {world && (
+          <>
+            <div className="min-h-0 min-w-0 flex-1">
+              <FleetMap
+                world={world}
+                trucks={sim?.trucks ?? NO_TRUCKS}
+                hazards={hazards}
+                focus={focus}
+              />
+            </div>
+            <aside className="h-1/2 border-t border-gray-200 md:h-full md:w-[28rem] md:border-t-0 md:border-l">
+              <ChatPanel company={world.company} onFocus={setFocus} />
+            </aside>
+          </>
+        )}
         {world === null && (
           <p className="p-8">
             No world to show. Build one with{' '}

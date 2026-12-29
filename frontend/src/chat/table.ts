@@ -1,0 +1,75 @@
+import type { Artifact } from '../api/agent'
+import type { World } from '../api/world'
+
+export type Table = { headers: string[]; rows: string[][] }
+type Company = Pick<World['company'], 'timezone' | 'display_units'>
+
+const STATUS = {
+  planned: 'Not departed',
+  in_transit: 'On the road',
+  idle: 'Waiting',
+  arrived: 'Arrived',
+} as Record<string, string>
+
+const MPH_PER_MPS = 2.23694
+const MM_PER_INCH = 25.4
+
+function peak(kind: 'wind' | 'rain', value: number, units: Company['display_units']): string {
+  if (kind === 'wind') {
+    return units === 'imperial'
+      ? `${Math.round(value * MPH_PER_MPS)} mph`
+      : `${Math.round(value * 3.6)} km/h`
+  }
+  return units === 'imperial' ? `${(value / MM_PER_INCH).toFixed(1)} in/h` : `${value} mm/h`
+}
+
+/** The backend sends UTC and SI. This is the edge where they become local (ADR 0004). */
+export function toTable(artifact: Artifact, company: Company): Table {
+  const time = (iso: string) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: company.timezone,
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(iso))
+
+  switch (artifact.type) {
+    case 'shipments':
+      return {
+        headers: ['Shipment', 'Truck', 'From → to', 'Status', 'Orders', 'Planned arrival'],
+        rows: artifact.data.rows.map((r) => [
+          r.code,
+          r.truck,
+          `${r.origin} → ${r.destination}`,
+          r.inside_now ? 'Inside the area' : STATUS[r.status],
+          r.orders.map((o) => `${o.code} (${o.customer})`).join(', '),
+          time(r.planned_arrival_at),
+        ]),
+      }
+    case 'trucks':
+      return {
+        headers: ['Truck', 'Status', 'Home'],
+        rows: artifact.data.rows.map((r) => [r.code, STATUS[r.status] ?? r.status, r.home]),
+      }
+    case 'warehouses':
+      return {
+        headers: ['Warehouse', 'Name', 'Capacity', 'Hazards'],
+        rows: artifact.data.rows.map((r) => [
+          r.code,
+          r.name,
+          `${r.capacity_pallets} pallets`,
+          r.hazards.join(', ') || 'None',
+        ]),
+      }
+    case 'hazards':
+      return {
+        headers: ['Hazard', 'Name', 'Peak', 'Until'],
+        rows: artifact.data.rows.map((r) => [
+          r.code,
+          r.name,
+          peak(r.kind, r.peak, company.display_units),
+          time(r.ends_at),
+        ]),
+      }
+  }
+}

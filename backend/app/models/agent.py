@@ -36,6 +36,7 @@ class Run(Base):
     status: Mapped[str] = mapped_column(default="running")
     user_message: Mapped[str]
     answer: Mapped[str | None]
+    views: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     error: Mapped[str | None]  # why it failed
     sim_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=REAL_NOW)
@@ -63,3 +64,21 @@ class RunStep(Base):
     tool_name: Mapped[str | None]
     error: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=REAL_NOW)
+
+
+class Artifact(Base):
+    """A tool result, kept for the page. The model only sees its id and summary (ADR 0009)."""
+
+    __tablename__ = "artifacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    type: Mapped[str]  # hazards, shipments, trucks, warehouses
+    summary: Mapped[str]
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    sim_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def ref(self) -> str:
+        """The name the model uses. The prefix makes an invented number easy to spot."""
+        return f"a_{self.id}"

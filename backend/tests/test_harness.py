@@ -62,21 +62,24 @@ def count(id: str, status: str = "idle") -> ToolCall:
 
 
 @pytest.fixture
-async def ctx(db_session: AsyncSession) -> ToolContext:
-    company = await make_company(db_session)
-    sim_time = datetime(2026, 10, 29, 14, tzinfo=UTC)
-    return ToolContext(session=db_session, company_id=company.id, sim_time=sim_time)
+async def run(db_session: AsyncSession) -> Run:
+    thread = Thread(company_id=(await make_company(db_session)).id)
+    db_session.add(thread)
+    await db_session.flush()
+    run = Run(
+        thread_id=thread.id,
+        user_message="How many trucks?",
+        sim_time=datetime(2026, 10, 29, 14, tzinfo=UTC),
+    )
+    db_session.add(run)
+    await db_session.commit()
+    return run
 
 
 @pytest.fixture
-async def run(ctx: ToolContext) -> Run:
-    thread = Thread(company_id=ctx.company_id)
-    ctx.session.add(thread)
-    await ctx.session.flush()
-    run = Run(thread_id=thread.id, user_message="How many trucks?", sim_time=ctx.sim_time)
-    ctx.session.add(run)
-    await ctx.session.commit()
-    return run
+async def ctx(db_session: AsyncSession, run: Run) -> ToolContext:
+    thread = await db_session.get_one(Thread, run.thread_id)
+    return ToolContext(db_session, thread.company_id, run.id, run.sim_time)
 
 
 async def steps_of(session: AsyncSession, run: Run) -> Sequence[RunStep]:

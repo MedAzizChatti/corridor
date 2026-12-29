@@ -45,3 +45,10 @@ Format:
 - Blind spot found: when the *backend* is down, the Vite proxy answers `502 Bad Gateway` with a `text/plain` body, so a naive `res.json()` throws and the badge breaks. Added a test, then confirmed the real 502 by killing uvicorn.
 - Free check of the red path: the DB container had stopped (exited 2 days earlier). /api/health returned a clean 503; after `docker compose up -d --wait db` it returned 200 **without restarting the backend** (the engine reconnects).
 - Gotcha (WSL → Windows): stopping a WSL-launched `uv.exe`/`npm` process leaves the Windows child running on its port. Find it with `netstat -ano | findstr :8000`, kill with `taskkill /PID <pid> /T /F`. In PowerShell, Ctrl+C is enough.
+
+## 2026-12-26 — Phase 2: the world moves
+- Problem: Alembic autogenerate wanted to drop all the tiger geocoder tables that the PostGIS image ships. Fix: `env.py` ignores tables that exist only in the database.
+- Problem: all unit tests were green, but the map stayed blank in a real browser. MapLibre 6 looks for its worker next to its own file, and Vite moves that file. Fix: `?worker&url` + `setWorkerUrl`, checked in dev and in the production build.
+- Leader failover: two backends, one clock. Killed the leader with `taskkill /F`; the other continued from the saved tick within the 5 s retry.
+- Numbers: 24 trucks, 17 cached OSRM routes (137 to 876 km). First world build 6 s, rebuild from cache under 2 s. A tick is 5 SQL statements for 3 trucks or for 30.
+- Lesson: a green test suite does not replace opening the page.

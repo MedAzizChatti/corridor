@@ -1,13 +1,40 @@
-from fastapi import APIRouter, FastAPI
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
 
-from app.routers import health
+from fastapi import APIRouter, FastAPI
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.routers import health, sim, world
+from app.settings import get_settings
+from app.sim.leader import run_leader
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Code before `yield` runs at startup, code after it at shutdown."""
+    settings = get_settings()
+    if settings.sim_company_slug is None:
+        yield
+        return
+    # Its own engine: the leader's connection must really close (see run_leader).
+    engine = create_async_engine(settings.database_url, poolclass=NullPool)
+    leader = asyncio.create_task(run_leader(engine, settings.sim_company_slug))
+    yield
+    leader.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await leader
+    await engine.dispose()
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Corridor")
+    app = FastAPI(title="Corridor", lifespan=lifespan)
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
+    api.include_router(sim.router)
+    api.include_router(world.router)
     app.include_router(api)
 
     return app

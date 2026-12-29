@@ -1,0 +1,36 @@
+# Atlas Distribution: a fictional company on the US East Coast.
+# Coordinates are always (lon, lat). Times are UTC. Units are SI.
+slug: atlas-us-east
+seed: 42
+start_time: 2026-10-29T12:00:00Z
+
+company:
+  name: Atlas Distribution
+  timezone: America/New_York
+  display_units: imperial
+  operating_area: [-78.5, 37.0, -70.5, 42.8] # min_lon, min_lat, max_lon, max_lat
+
+warehouses:
+  - { code: WH-BOS, name: Boston, lon: -71.06, lat: 42.36, capacity_pallets: 120 }
+  - { code: WH-HFD, name: Hartford, lon: -72.68, lat: 41.76, capacity_pallets: 80 }
+  - { code: WH-NWK, name: Newark, lon: -74.17, lat: 40.73, capacity_pallets: 200 }
+  - { code: WH-PHL, name: Philadelphia, lon: -75.17, lat: 39.95, capacity_pallets: 150 }
+  - { code: WH-BAL, name: Baltimore, lon: -76.61, lat: 39.29, capacity_pallets: 120 }
+  - { code: WH-RIC, name: Richmond, lon: -77.44, lat: 37.54, capacity_pallets: 100 }
+
+fleet:
+  trucks_per_warehouse: 4
+  speed_mps: [22, 28]
+
+shipments:
+  departure_window_s: [0, 14400]
+  orders_per_shipment: [1, 4]
+  pallets: [2, 8]
+  due_slack_s: [1800, 7200]
+  customers:
+    - Harbor Foods
+    - Keystone Hardware
+    - Liberty Pharmacy
+    - Northeast Office Supply
+    - Bluebird Grocers
+    - Summit Medical

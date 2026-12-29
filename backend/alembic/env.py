@@ -1,11 +1,13 @@
 import asyncio
 from logging.config import fileConfig
 
+from geoalchemy2 import alembic_helpers
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+from app.models import Base
 from app.settings import get_settings
 
 # this is the Alembic Config object, which provides
@@ -21,11 +23,18 @@ config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%"
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
-target_metadata = None
+# Autogenerate compares these models with the real database.
+target_metadata = Base.metadata
+
+
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    # The PostGIS image ships its own tables (tiger geocoder, topology). Skip every table
+    # that exists only in the database, or autogenerate would drop them all.
+    # The cost: if we delete a model, we write its drop_table by hand.
+    if type_ == "table" and reflected and compare_to is None:
+        return False
+    return alembic_helpers.include_object(obj, name, type_, reflected, compare_to)
+
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -58,7 +67,14 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=include_object,
+        # GeoAlchemy2 helpers: render Geometry columns and their GiST indexes.
+        process_revision_directives=alembic_helpers.writer,
+        render_item=alembic_helpers.render_item,
+    )
 
     with context.begin_transaction():
         context.run_migrations()

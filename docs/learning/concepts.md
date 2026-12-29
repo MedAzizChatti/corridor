@@ -415,3 +415,41 @@ A setup function pytest runs for any test that names it as a parameter. Code bef
 
 **Engine vs session**
 The *engine* (one per process) owns the connection pool. A *session* (one per request) borrows a connection, runs queries, and gives it back when `async with` ends. `get_db` uses `yield` so FastAPI can run the endpoint *in the middle* of the `async with`, then close the session after the response.
+
+**Transactional test fixture (savepoint rollback)**
+Each test runs inside one outer transaction that is always rolled back. `join_transaction_mode="create_savepoint"` turns the session's own `commit()` into the release of a SAVEPOINT *inside* that transaction, so even code that commits leaves nothing behind. Example: `db_session` in `backend/tests/conftest.py`.
+
+## Simulator and world (Phase 2)
+
+**CHECK constraint**
+A rule the database enforces on every row, whoever writes it: `CHECK (status IN ('idle','in_transit','arrived'))`. Python validation protects one code path; the constraint protects them all, including scripts and future bugs.
+
+**`lazy="raise"`**
+A relationship that refuses to load by itself. `truck.home_warehouse` raises unless the query asked for it (`joinedload`), so a hidden N+1 becomes a loud error.
+
+**Adapter / Protocol**
+`Router` says "anything with a `provider` and a `route()` method". `OsrmRouter` (network) and `FakeRouter` (straight lines) both fit without inheriting from it, so tests never touch the network.
+
+**Seeded randomness in a fixed order**
+`random.Random(42)` gives the same numbers every time, *if they are drawn in the same order*. That is why the world builder uses one generator and a fixed loop order.
+
+**Flush vs commit**
+`flush()` sends the SQL (so ids exist) but the transaction stays open; `commit()` makes it permanent. `build_world` only flushes: its caller decides, so a routing failure leaves no half-built world.
+
+**Tick-driven time**
+Simulated time is `start + tick x 60 s`, a counter and not a clock. The world depends only on (seed, scenario, tick), so it can be replayed and tested. A slow computer gives a slower film, not a different one.
+
+**UPDATE ... FROM**
+A join inside an update: `UPDATE trucks SET ... FROM routes WHERE trucks.route_id = routes.id`. One statement moves every truck, whether there are 3 or 3,000.
+
+**Data-modifying CTE**
+`WITH departed AS (UPDATE shipments ... RETURNING truck_id, route_id) UPDATE trucks ... FROM departed`. The result of one update feeds the next, in a single statement.
+
+**Session-level advisory lock**
+`pg_try_advisory_lock(key)` locks a number, not a row. The lock belongs to the *connection*: if the process dies, the connection closes and Postgres frees it. Corridor uses it so that only one process moves the world. Trap: a connection returned to a pool is not closed, so it keeps the lock.
+
+**FastAPI lifespan**
+A function with one `yield`: code before it runs at startup, code after it at shutdown. It starts and stops the simulator task.
+
+**Server-Sent Events (SSE)**
+One long HTTP response made of text events: `id: 7`, `data: {...}`, then a blank line. The browser's `EventSource` reconnects by itself. Lines starting with `:` are comments, used as keepalive.

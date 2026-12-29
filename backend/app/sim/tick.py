@@ -1,0 +1,76 @@
+"""One step of the world. A fixed number of SQL statements, however many trucks there are."""
+
+from geoalchemy2 import Geography, Geometry
+from sqlalchemy import case, cast, func, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Route, Shipment, SimState, Truck
+from app.sim.clock import TICK_S, SimClock
+
+# The database does the work; no truck is loaded into Python, so there is nothing to sync.
+NO_SYNC = {"synchronize_session": False}
+
+
+async def tick(session: AsyncSession, company_id: int, clock: SimClock) -> None:
+    """Apply the step that ends at clock.now(). The caller advances the clock and commits."""
+    now = clock.now()
+
+    # 1. Move. LEAST(...) stops the truck exactly at the end of its route.
+    progress = func.least(Truck.progress_m + Truck.speed_mps * TICK_S, Route.length_m)
+    # On geography the fraction is measured in metres along the line, not in degrees.
+    point = func.ST_LineInterpolatePoint(cast(Route.geom, Geography), progress / Route.length_m)
+    await session.execute(
+        update(Truck)
+        .where(
+            Truck.route_id == Route.id,  # joins routes: UPDATE trucks ... FROM routes
+            Truck.company_id == company_id,
+            Truck.status == "in_transit",
+        )
+        .values(
+            progress_m=progress,
+            position=cast(point, Geometry("POINT", srid=4326)),
+            status=case((progress >= Route.length_m, "arrived"), else_="in_transit"),
+        ),
+        execution_options=NO_SYNC,
+    )
+
+    # 2. Arrive: deliver the shipments of trucks that have reached the end.
+    await session.execute(
+        update(Shipment)
+        .where(
+            Shipment.truck_id == Truck.id,
+            Shipment.company_id == company_id,
+            Shipment.status == "in_transit",
+            Truck.status == "arrived",
+        )
+        .values(status="delivered", delivered_at=now),
+        execution_options=NO_SYNC,
+    )
+
+    # 3. Depart: start the shipments that are due, and their trucks, in one statement.
+    departed = (
+        update(Shipment)
+        .where(
+            Shipment.company_id == company_id,
+            Shipment.status == "planned",
+            Shipment.planned_departure_at <= now,
+        )
+        .values(status="in_transit", departed_at=now)
+        .returning(Shipment.truck_id, Shipment.route_id)
+        .cte("departed")
+    )
+    await session.execute(
+        update(Truck)
+        .where(Truck.id == departed.c.truck_id, Truck.status == "idle")
+        .values(status="in_transit", route_id=departed.c.route_id, progress_m=0),
+        execution_options=NO_SYNC,
+    )
+
+    # 4. Save the clock in the same transaction, so time and positions never disagree.
+    #    `speed` is not touched: it belongs to the API.
+    await session.execute(
+        update(SimState)
+        .where(SimState.company_id == company_id)
+        .values(tick=clock.tick, sim_time=now),
+        execution_options=NO_SYNC,
+    )

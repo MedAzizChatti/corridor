@@ -53,7 +53,7 @@ def choose_views(wanted: list[Any] | None, known: dict[str, str], new: list[str]
         except ValidationError:
             views = None
         if views is not None and all(_is_possible(view, known) for view in views):
-            return views
+            return _with_map(views)
     if not new:
         return []
     tables = [ref for ref in new if known[ref] in TABLE_BY_DEFAULT]
@@ -61,6 +61,13 @@ def choose_views(wanted: list[Any] | None, known: dict[str, str], new: list[str]
         View(type="map", artifacts=new),
         *(View(type="table", artifacts=[ref]) for ref in tables),
     ]
+
+
+def _with_map(views: list[View]) -> list[View]:
+    """The model often forgets the map. Every table has places, so show them too."""
+    on_map = {ref for view in views if view.type == "map" for ref in view.artifacts}
+    missing = [ref for v in views if v.type == "table" for ref in v.artifacts if ref not in on_map]
+    return [View(type="map", artifacts=missing), *views] if missing else views
 
 
 def _is_possible(view: View, known: dict[str, str]) -> bool:

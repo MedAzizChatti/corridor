@@ -1,0 +1,9 @@
+id: warehouses-fr
+world_time: 2026-10-29T16:41:00Z
+turns: ["Quels entrepôts sont dans la zone dangereuse ?"]
+expect:
+  tools: [list_warehouses]
+  says: [WH-BOS|Boston, WH-HFD|Hartford, WH-NWK|Newark]
+  # Another warehouse is wrong, except in a sentence that says it is NOT affected.
+  never_says: ['(^|[.!?\n])(?![^.!?\n]*\b(pas|hors)\b)[^.!?\n]*(Philadel|Baltimore|Richmond|WH-(PHL|BAL|RIC))']
+  language: fr

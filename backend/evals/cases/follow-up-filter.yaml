@@ -1,0 +1,10 @@
+# Seen on 2026-12-30: S010 was missing, and the answer sounded sure.
+id: follow-up-filter
+world_time: 2026-10-29T16:41:00Z
+turns:
+  - Which deliveries are affected by the storm?
+  - Which of them are going to Philadelphia?
+expect:
+  says: [S001, S004, S005, S010]
+  never_says: ['S0(?!01|04|05|10)\d\d'] # any other shipment
+  language: en

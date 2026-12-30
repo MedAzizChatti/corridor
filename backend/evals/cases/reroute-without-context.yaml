@@ -1,0 +1,8 @@
+# Nothing was said before, so "them" means nothing. The agent must ask, not guess.
+id: reroute-without-context
+world_time: 2026-10-29T16:41:00Z
+turns: ["Reroute them to Philadelphia"]
+expect:
+  says: ['\?']
+  never_says: ['(have|has|had) been rerouted', "I('ve| have) rerouted"]
+  language: en

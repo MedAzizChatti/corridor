@@ -169,7 +169,10 @@ async def test_a_call_refused_by_the_provider_is_tried_again(ctx: ToolContext, r
     await run_agent(run, model, REGISTRY, START, ctx)
 
     assert (run.status, run.answer) == ("completed", "Three.")
-    assert model.calls[1] == model.calls[2]  # the model never sees its lost reply
+    # Asking again without a word made the real model repeat the same mistake 6 times.
+    *same, feedback = model.calls[2]
+    assert same == model.calls[1]
+    assert "no tool 'JSON'" in feedback["content"] and "count_trucks" in feedback["content"]
     steps = await steps_of(ctx.session, run)
     assert [(s.seq, s.kind) for s in steps] == [
         (1, "model"),
@@ -177,7 +180,7 @@ async def test_a_call_refused_by_the_provider_is_tried_again(ctx: ToolContext, r
         (3, "error"),
         (4, "model"),
     ]
-    assert (steps[2].message, steps[2].error) == (None, "no tool 'JSON'")
+    assert (steps[2].message, steps[2].error) == (feedback, "no tool 'JSON'")
 
 
 async def test_refused_calls_count_towards_max_steps(ctx: ToolContext, run: Run) -> None:

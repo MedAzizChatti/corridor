@@ -69,3 +69,14 @@ Model: `openai/gpt-oss-120b` on Groq's free plan. Limits read from the response 
 - **Six manual questions:** 4 good, 1 useless, 1 wasteful. Both problems came from our tool summaries, not from the model: no destinations ("which of them go to Philadelphia?" could not be answered) and no truck codes (it called the same tool 4 times to look for T99). After the fix: T99 takes 1 tool call.
 - **Still wrong:** "which of them go to Philadelphia?" returned S001, S004, S005 and missed S010, with full confidence. It also wrote "New York" for WH-NWK (Newark). These become eval cases.
 - The refused tool call came back in 2 of the next 9 runs, twice in a row in one of them. The retry saved both.
+
+## 2026-12-30: the evals start working, and find our own bugs
+
+Runner in `backend/evals/`: 8 cases, 3 tries each, graded by code. Every try starts from the same frozen world, undone with a savepoint.
+
+- **The answer sheet was wrong before the model was.** We had checked by hand that 8 shipments were affected. A separate SQL query said 18. Cause: `ST_LineSubstring` on geography cuts off the end of the line in PostGIS 3.5.2 (35 km left to drive, 168 m returned), so trucks still driving towards the storm were missed. Now cut on geometry, and compared with a Shapely calculation at three times: identical.
+- **Model choice:** `gpt-oss-120b` (Groq) never finished "is there dangerous weather?": it kept calling an invented tool named `JSON`, even after we told it why the call was refused. `nemotron-3-ultra` (OpenRouter, free) passed it every time. Nemotron is now the main model, Groq the backup.
+- **First full run:** 5 of 8 cases passed all three tries. Two of the misses were a forgotten map, now guaranteed by code instead of asked for in the prompt.
+- **The grader was wrong in both directions.** It failed a correct French answer, and passed "18 shipments across 13 trucks" (13 is how many are inside the storm). In the second run the same mistake came back in other words and passed again. The real cause was our tool summary, "13 trucks are inside", now "13 of the 18 trucks".
+- **Final run:** 8 of 8 cases passed all three tries, and all 24 answers were also read by hand. Median per try: 3.6 s of model and tool time, 2,935 tokens. Eight easy cases are a start, not proof: M1 needs 25, with traps.
+- **Lesson:** read the passing answers too. A pass only means that the checks found nothing.

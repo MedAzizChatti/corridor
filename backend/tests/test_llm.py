@@ -2,9 +2,10 @@ import json
 
 import httpx2 as httpx  # the HTTP library inside the OpenAI SDK
 import pytest
-from openai import AsyncOpenAI, BadRequestError
+from openai import APIStatusError, AsyncOpenAI, BadRequestError
 
 from app.agent.llm import (
+    FallbackModel,
     InvalidToolCall,
     Message,
     ModelReply,
@@ -88,6 +89,48 @@ async def test_a_refused_tool_call_is_the_models_mistake_other_400s_are_ours(
     )
     with pytest.raises(expected, match="'JSON'"):
         await OpenAIModel(client, "m").complete([USER], [TOOL])
+
+
+def failing(status: int) -> OpenAIModel:
+    transport = httpx.MockTransport(lambda _: httpx.Response(status, json={"error": {}}))
+    client = AsyncOpenAI(
+        base_url="https://llm.test/v1",
+        api_key="test",
+        http_client=httpx.AsyncClient(transport=transport),
+        max_retries=0,
+    )
+    return OpenAIModel(client, "main")
+
+
+@pytest.mark.parametrize("status", [402, 429, 503])
+async def test_the_backup_answers_when_the_main_provider_cannot(status: int) -> None:
+    backup = ScriptedModel([ModelReply(content="hi", model="backup")])
+    reply = await FallbackModel(failing(status), backup).complete([USER], [TOOL])
+    assert (reply.content, reply.model) == ("hi", "backup")
+    assert backup.calls == [[USER]]
+
+
+@pytest.mark.parametrize("status", [400, 401])
+async def test_our_own_mistakes_are_not_hidden_by_the_backup(status: int) -> None:
+    backup = ScriptedModel([ModelReply(content="hi")])
+    with pytest.raises(APIStatusError):
+        await FallbackModel(failing(status), backup).complete([USER], [TOOL])
+    assert backup.calls == []
+
+
+async def test_a_reply_without_choices_goes_to_the_backup() -> None:
+    # OpenRouter can answer 200 with only an error inside.
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(200, json={"error": {"code": 502, "message": "upstream"}})
+    )
+    client = AsyncOpenAI(
+        base_url="https://llm.test/v1",
+        api_key="test",
+        http_client=httpx.AsyncClient(transport=transport),
+    )
+    backup = ScriptedModel([ModelReply(content="hi")])
+    reply = await FallbackModel(OpenAIModel(client, "main"), backup).complete([USER], [])
+    assert reply.content == "hi"
 
 
 async def test_scripted_model_plays_replies_then_fails_loudly() -> None:

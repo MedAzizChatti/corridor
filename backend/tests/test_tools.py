@@ -138,8 +138,17 @@ async def test_only_shipments_with_the_storm_still_ahead_are_affected(ctx: ToolC
     assert f"a_{saved.id}" in result.content
     assert "3 shipments" in result.content and "6 orders" in result.content
     assert "Harbor Foods" not in result.content
+    # "1 trucks are inside" alone was read as "the shipments are carried by 1 truck".
+    assert "1 of the 3 trucks are inside the area now" in result.content
     # Without this, "which of them go to Philadelphia?" cannot be answered.
     assert "S1 (T1, WEST to EAST)" in result.content
+
+
+async def test_a_storm_over_the_destination_is_still_ahead(ctx: ToolContext) -> None:
+    # Found by the evals: ST_LineSubstring on geography cut off the end of the road.
+    await ctx.session.execute(storm(ctx).values(geom=storm_over_east()))
+    await call(ctx, "find_affected_shipments", hazard_code="STORM")
+    assert [row["code"] for row in (await artifact(ctx)).data["rows"]] == ["S1", "S2", "S3", "S4"]
 
 
 async def test_unknown_or_finished_hazard_tells_the_model_what_exists(ctx: ToolContext) -> None:

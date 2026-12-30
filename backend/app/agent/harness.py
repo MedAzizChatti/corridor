@@ -53,24 +53,23 @@ async def _loop(
     history = list(messages)  # a copy: the caller keeps its own list
     seq = 0
 
-    async def save(step: RunStep, message: Message | None) -> None:
+    async def save(step: RunStep, message: Message) -> None:
         """Add one message to the log and to the history, so the two can never differ."""
         nonlocal seq
         seq += 1
         step.run_id, step.seq, step.message = run_id, seq, message
         ctx.session.add(step)
         await ctx.session.commit()  # also gives the connection back before a slow model call
-        if message is not None:
-            history.append(message)
+        history.append(message)
 
     for _ in range(max_steps):
         started = perf_counter()
         try:
             reply = await model.complete(history, registry.schemas())
         except InvalidToolCall as exc:
-            # The reply is lost, so there is nothing to add to the history. Ask again.
+            # The reply is lost, but the model must know why, or it repeats the same mistake.
             step = RunStep(kind="error", latency_ms=_ms_since(started), error=str(exc))
-            await save(step, None)
+            await save(step, _refused(exc, registry))
             continue
         await save(
             RunStep(
@@ -123,6 +122,15 @@ async def _finish(
         .execution_options(synchronize_session=False)
     )
     await session.commit()
+
+
+def _refused(exc: InvalidToolCall, registry: ToolRegistry) -> Message:
+    names = ", ".join(schema["function"]["name"] for schema in registry.schemas())
+    return {
+        "role": "system",
+        "content": f"Your last tool call was refused: {exc}\nThe only tools are: {names}. "
+        "If you are ready to answer, write the final message as plain text, not as a tool call.",
+    }
 
 
 def _ms_since(started: float) -> int:

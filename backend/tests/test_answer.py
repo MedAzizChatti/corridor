@@ -28,6 +28,15 @@ def test_anything_else_is_a_plain_message(text: str) -> None:
     assert (answer.message, answer.views) == (text, None)
 
 
+def test_a_table_always_comes_with_its_map() -> None:
+    # The evals showed the model forgetting the map in 2 of 6 tries.
+    table = {"type": "table", "artifacts": ["a_2"]}
+    assert choose_views([table], KNOWN, new=["a_1", "a_2"]) == [
+        View(type="map", artifacts=["a_2"]),
+        View.model_validate(table),
+    ]
+
+
 def test_valid_views_are_kept_in_order() -> None:
     wanted = [MAP, {"type": "table", "artifacts": ["a_2"]}]
     assert [v.model_dump() for v in choose_views(wanted, KNOWN, new=["a_1", "a_2"])] == wanted

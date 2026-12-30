@@ -3,9 +3,8 @@
 from collections.abc import Sequence
 from typing import Any, Literal
 
-from geoalchemy2 import Geography, Geometry
 from pydantic import Field
-from sqlalchemy import case, cast, func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import aliased
 
 from app.agent.registry import Tool, ToolArgs, ToolContext, ToolError, ToolRegistry
@@ -70,12 +69,13 @@ async def find_affected_shipments(ctx: ToolContext, args: AffectedArgs) -> str:
         known = f"Active hazards: {', '.join(hazards)}." if hazards else NO_HAZARDS
         raise ToolError(f"No active hazard {args.hazard_code!r}. {known}")
 
-    # The road still ahead: all of it before departure, the rest of it once driving.
+    # The road still ahead: all of it before departure, from the truck to the end once driving.
+    # Not on geography: PostGIS 3.5 cuts off the end of the line there.
     done = case(
-        (Shipment.status == "in_transit", func.least(Truck.progress_m / Route.length_m, 1.0)),
+        (Shipment.status == "in_transit", func.ST_LineLocatePoint(Route.geom, Truck.position)),
         else_=0.0,
     )
-    ahead = cast(func.ST_LineSubstring(cast(Route.geom, Geography), done, 1.0), Geometry)
+    ahead = func.ST_LineSubstring(Route.geom, done, 1.0)
     area = select(Hazard.geom).where(Hazard.id == hazard.id).scalar_subquery()
     origin, destination = aliased(Warehouse), aliased(Warehouse)
     found = (
@@ -152,7 +152,7 @@ async def find_affected_shipments(ctx: ToolContext, args: AffectedArgs) -> str:
     summary = (
         f"{len(rows)} shipments with {len(orders)} orders still have to cross {hazard.code}: "
         f"{driving} on the road, {len(rows) - driving} not departed yet. "
-        f"{inside} trucks are inside the area now. "
+        f"{inside} of the {len(rows)} trucks are inside the area now. "
         f"Shipments (truck, from to): {'; '.join(trips)}."
     )
     return await save(ctx, "shipments", summary, rows)

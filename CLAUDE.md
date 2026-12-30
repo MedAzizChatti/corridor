@@ -112,7 +112,7 @@ It's a **learning and portfolio project**: the developer must understand and def
 
 ## UI/UX
 - **For any UI or UX work, always use the `ui-ux-pro-max` skill** (developer's choice, 2026-12-30, until they pick another). It replaces other design skills.
-- Installed locally in `.claude/skills/ui-ux-pro-max/`, not committed. If it is missing, copy that folder from https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (reviewed at commit `c5bf3c9`).
+- Installed for the developer's whole account in `~/.claude/skills/ui-ux-pro-max/`. If it is missing, copy `.claude/skills/ui-ux-pro-max/` from https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (reviewed at commit `c5bf3c9`).
 - Stack for its searches: `--stack react` or `--stack html-tailwind`. Its results are advice: ADRs and the rules above win (for example ADR 0025, safe text only).
 
 ## 10. Process

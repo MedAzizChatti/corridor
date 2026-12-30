@@ -19,10 +19,13 @@ Rules:
 - If a tool returns an error, fix the arguments and try again, or say what you could not do.
 
 Tools save their full result as an artifact with an id like a_12, which the page can show.
-When you are done, reply with only this JSON:
-{"message": "...", "views": [{"type": "map", "artifacts": ["a_12"]}]}
+When you have the facts, stop calling tools and write your final message as text, in this form:
+{"message": "...", "views": [
+  {"type": "map", "artifacts": ["a_12"]}, {"type": "table", "artifacts": ["a_12"]}
+]}
 - message: 1 to 3 sentences. Do not list what a view already shows.
-- views: "map" takes one or more artifacts, "table" takes exactly one. Use [] if none is needed."""
+- views: "map" takes one or more artifacts, "table" takes exactly one.
+  To show shipments, trucks or warehouses, give both. Use [] if no view is needed."""
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,5 @@
 """The read tools. Each one saves its full result and tells the model only a summary."""
 
-from collections import Counter
 from collections.abc import Sequence
 from typing import Any, Literal
 
@@ -149,11 +148,12 @@ async def find_affected_shipments(ctx: ToolContext, args: AffectedArgs) -> str:
         return await save(ctx, "shipments", f"No shipments are affected by {hazard.code}.", rows)
     driving = sum(row["status"] == "in_transit" for row in rows)
     inside = sum(row["inside_now"] for row in rows)
+    trips = [f"{r['code']} ({r['truck']}, {r['origin']} to {r['destination']})" for r in rows]
     summary = (
         f"{len(rows)} shipments with {len(orders)} orders still have to cross {hazard.code}: "
         f"{driving} on the road, {len(rows) - driving} not departed yet. "
         f"{inside} trucks are inside the area now. "
-        f"Shipments (truck): {', '.join(f'{row["code"]} ({row["truck"]})' for row in rows)}."
+        f"Shipments (truck, from to): {'; '.join(trips)}."
     )
     return await save(ctx, "shipments", summary, rows)
 
@@ -174,11 +174,12 @@ async def get_fleet_status(ctx: ToolContext, args: FleetArgs) -> str:
     if args.status is not None:
         query = query.where(Truck.status == args.status)
     rows = [dict(row._mapping) for row in await ctx.session.execute(query)]
-    counts = Counter(row["status"] for row in rows)
-    parts = ", ".join(f"{n} {status}" for status, n in sorted(counts.items()))
-    summary = f"{len(rows)} trucks" + (f": {parts}." if parts else ".")
-    if args.status is not None and rows:
-        summary += f" Codes: {', '.join(row['code'] for row in rows)}."
+    codes: dict[str, list[str]] = {}
+    for row in rows:
+        codes.setdefault(row["status"], []).append(row["code"])
+    counts = ", ".join(f"{len(found)} {status}" for status, found in sorted(codes.items()))
+    listed = "; ".join(f"{status}: {', '.join(found)}" for status, found in sorted(codes.items()))
+    summary = f"{len(rows)} trucks" + (f": {counts}. All codes: {listed}." if rows else ".")
     return await save(ctx, "trucks", summary, rows)
 
 

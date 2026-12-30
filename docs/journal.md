@@ -57,3 +57,15 @@ Format:
 - The US storm is Hurricane Sandy (Open-Meteo archive, 792 points, 19 hours, 176 KB file).
 - Problem: over the full day the storm covers Philadelphia, but the demo reroutes trucks *to* Philadelphia. Used the real hours 14:00 to 19:00 UTC, when New York was hit and Philadelphia was not yet. A test guards this.
 - Limitation: the archive is a coarse 0.25 degree grid, so local peaks are smoothed. Derived zones are our estimate, not official warnings (ADR 0003).
+
+## 2026-12-30: first real model
+
+Model: `openai/gpt-oss-120b` on Groq's free plan. Limits read from the response headers: **100 requests a day, 8,000 tokens a minute**.
+
+- **S1 with a real model:** 3 model calls, about 2 seconds, about 2,300 tokens. The 8 affected shipments were right in every finished run.
+- **Failure:** the model sometimes calls a tool named `JSON` to give its final answer. Groq refuses the whole request (400, `tool_use_failed`), so the registry never sees the mistake and the run died. Seen in 1 of 5 replays of the same step.
+- **Fix:** the adapter turns this refusal into `InvalidToolCall`; the loop saves an `error` step and asks again, inside `max_steps`. The prompt no longer says "reply with only this JSON". 0 refusals in 4 full questions afterwards: too few to prove the wording helped, but the loop now survives it.
+- **Prompt example beats prompt rule:** "give both a map and a table" was ignored (0 of 4 had a table) while the example showed only a map. After changing the example: table 4 of 4, map 2 of 4.
+- **Six manual questions:** 4 good, 1 useless, 1 wasteful. Both problems came from our tool summaries, not from the model: no destinations ("which of them go to Philadelphia?" could not be answered) and no truck codes (it called the same tool 4 times to look for T99). After the fix: T99 takes 1 tool call.
+- **Still wrong:** "which of them go to Philadelphia?" returned S001, S004, S005 and missed S010, with full confidence. It also wrote "New York" for WH-NWK (Newark). These become eval cases.
+- The refused tool call came back in 2 of the next 9 runs, twice in a row in one of them. The retry saved both.

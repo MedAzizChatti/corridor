@@ -2,7 +2,6 @@
 
 The spatial SQL Corridor needs, each function shown next to the trap it prevents.
 Companion to [ADR 0019](../../docs/decisions/0019-postgis-and-shapely.md) (PostGIS, SRID 4326, geography for metres).
-Plain definitions are in [`concepts.md` → Geospatial](../../docs/learning/concepts.md).
 
 | # | Experiment | Trap it shows |
 |---|---|---|

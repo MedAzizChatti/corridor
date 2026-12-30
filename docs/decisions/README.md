@@ -30,9 +30,10 @@ An ADR is never edited after it's accepted. If a decision changes, write a new A
 | [0023](0023-llm-reliability-layer.md) | LLM reliability: timeouts, retries, self-correction, fallback, idempotent writes | Accepted |
 | [0024](0024-observability-own-trace.md) | Observability: run_steps as trace, structured logs, Run Inspector | Accepted |
 | [0025](0025-prompt-injection-blast-radius.md) | Prompt injection: limit the blast radius by architecture | Accepted |
-| [0026](0026-narrower-hand-built-tier.md) | Narrower hand-built tier, plus guided walkthroughs | Accepted; Tier 1 item 1 superseded by 0029 |
+| [0026](0026-narrower-hand-built-tier.md) | Narrower hand-built tier, plus guided walkthroughs | Accepted; Tier 1 items 1 and 2 superseded by 0029 and 0030 |
 | [0027](0027-agent-writes-tier-2-tests.md) | The agent writes the Tier 2 tests | Accepted |
-| [0028](0028-five-stop-points.md) | Work stops only at five points; one PR per phase | Accepted; stop 2 superseded by 0029 |
+| [0028](0028-five-stop-points.md) | Work stops only at five points; one PR per phase | Accepted; stops 2 and 3 superseded by 0029 and 0030 |
 | [0029](0029-agent-writes-the-harness.md) | The agent writes the harness, then walks the developer through it | Accepted |
+| [0030](0030-agent-writes-the-eval-runner.md) | The agent writes the eval runner, then walks the developer through it | Accepted |
 
 Template: [`template.md`](template.md)

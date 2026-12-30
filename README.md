@@ -2,7 +2,7 @@
 
 Corridor is an AI dispatcher for logistics: a simulated fleet, a tool-using agent whose write actions are proposals that a human approves, and evals that measure it. Built in public as a learning and portfolio project.
 
-Docs: [`docs/`](docs/) — start with [`docs/STATUS.md`](docs/STATUS.md), the decisions in [`docs/decisions/`](docs/decisions/), and the milestone in [`docs/milestones/M1.md`](docs/milestones/M1.md).
+Docs: [`docs/`](docs/) — the design decisions in [`docs/decisions/`](docs/decisions/), what broke and how it was fixed in [`docs/journal.md`](docs/journal.md), and the definition of done in [`docs/milestones/M1.md`](docs/milestones/M1.md).
 
 ## Run it locally
 Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22. PowerShell:

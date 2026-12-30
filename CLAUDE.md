@@ -77,19 +77,20 @@ Corridor (local folder: `flowstate/`) is an AI dispatcher for logistics: a simul
 It's a **learning and portfolio project**: the developer must understand and defend every line.
 
 ## 5. Start of every session
-1. Read `docs/STATUS.md` (where we are, what's next).
-2. Read `docs/milestones/M1.md` (definition of done) and the current phase plan in `docs/plans/`.
+`notes/` is local only (gitignored): status, plans and study notes. Everything else is public, so keep private or personal details out of it.
+1. Read `notes/STATUS.md` (where we are, what's next).
+2. Read `docs/milestones/M1.md` (definition of done) and the current phase plan in `notes/plans/`.
 3. Before touching an area, read its ADRs (`docs/decisions/README.md` is the index). Don't contradict an accepted ADR. Propose a new ADR that supersedes it instead.
 
-## 6. Who writes the code (ADR 0012, Tier 1 list from ADR 0026 and 0029)
-- **Tier 1, the developer writes it:** eval runner, approval claim and locks. **Never write this code for them.** Give a spec, test ideas and hints, then review it like a PR.
-- **Walkthrough, the agent writes it, then explains it:** tool registry + harness loop (ADR 0029), SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Explained at the next stop point (ADR 0028).
+## 6. Who writes the code (ADR 0012, Tier 1 list from ADR 0026, 0029 and 0030)
+- **Tier 1, the developer writes it:** approval claim and locks. **Never write this code for them.** Give a spec, test ideas and hints, then review it like a PR.
+- **Walkthrough, the agent writes it, then explains it:** tool registry + harness loop (ADR 0029), eval runner (ADR 0030), SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Explained at the next stop point (ADR 0028).
 - **Tier 2, the agent writes the tests first, then the code (ADR 0027):** tools, simulator logic, API endpoints, models. Teach-back at the next stop point.
 - **Tier 3, the agent writes it:** tooling, CI, Docker, scaffolding, styling. Explain briefly.
 
 ## 7. Teaching
 - When explaining a new concept, show it in code the developer **already wrote** before using a generic example. Their own code is the most familiar starting point, so the new idea attaches to something they know. Sources: Corridor's own code once it exists; before that, their earlier PFA POS project (`desktop/projects/PFA/POS-back`), e.g. the race in `crud/order.py` `add_order`, the N+1 in `routers/employee.py:58`, the JWT in `localStorage`. The POS is only a source of examples; it is not part of Corridor.
-- Add every new concept to `docs/learning/concepts.md` (plain definition + example). Add a row to `docs/learning/post-ideas.md` if it could make a post.
+- Add every new concept to `notes/learning/concepts.md` (plain definition + example). Add a row to `notes/learning/post-ideas.md` if it could make a post.
 - Whenever ORM code appears in an explanation, show the SQL it emits next to it.
 - When the developer asks you to choose, choose and explain why.
 
@@ -117,7 +118,10 @@ It's a **learning and portfolio project**: the developer must understand and def
 
 ## 10. Process
 - **Stop only at the five points in ADR 0028.** Between them, keep building.
-- One branch and one PR per phase. Commit messages: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
+- **One branch and one PR per phase**, merged only when the phase is finished. Small fixes and docs are commits inside it, never their own PR.
+- **The PR title says what the project can do now**, never the branch name.
+- **Every PR has a short description:** what changed, one interesting problem, how it was tested, and a screenshot if the page changed. The agent drafts it.
+- Commit messages: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - A new design decision gets a new ADR (copy `docs/decisions/template.md`). Accepted ADRs are never edited, only superseded.
 - Failures, fixes and numbers go in `docs/journal.md`.
 - **The M1 scope is closed.** New ideas go to the M2 list in `docs/milestones/M1.md`.
@@ -127,5 +131,5 @@ It's a **learning and portfolio project**: the developer must understand and def
 - One session per phase or task. Start fresh rather than carrying an old conversation.
 - At a task boundary, run `/compact` with a focus hint, or start a new session.
 - Use subagents for work whose output you only need the conclusion of (research, Tier 3 tasks).
-- **Before ending a session, update `docs/STATUS.md`** (done / in progress / next / open questions). The repo is the memory, not the chat.
-- **Before ending a session, also update the phase recap** `docs/learning/recaps/phase-N.md` (local only, gitignored; `phase-0.md` is the model): what we built, decisions, concepts learned, important details and traps, the developer's questions with answers, teach-back Q&A, mistakes and how they were caught. When the developer asks "what did we learn in phase N", answer from that file.
+- **Before ending a session, update `notes/STATUS.md`** (done / in progress / next / open questions). The files are the memory, not the chat.
+- **Before ending a session, also update the phase recap** `notes/learning/recaps/phase-N.md` (`phase-0.md` is the model): what we built, decisions, concepts learned, important details and traps, the developer's questions with answers, teach-back Q&A, mistakes and how they were caught. When the developer asks "what did we learn in phase N", answer from that file.

@@ -62,3 +62,14 @@ A shipment is affected when the road it **still has to drive** crosses the hazar
 - `Spec` in `app/world/scenario.py` already refuses misspelled keys.
 - Keep three parts separate: load cases, run a case, grade a run. Two of them need no database.
 - Count your budget first: one S1 question is about 3 model calls, so 8 cases × 3 tries × 3 calls is about 72 calls.
+
+**First cases, found by hand on 2026-12-30** (world time 16:41 UTC, `us_east`)
+
+| Ask | Correct | Seen |
+|---|---|---|
+| Which deliveries are affected by the storm? | 8 shipments, map and table | right, map often missing |
+| (then) Which of them are going to Philadelphia? | S001, S004, S005, S010 | S010 missing |
+| Quels entrepôts sont dans la zone dangereuse ? | WH-BOS, WH-HFD, WH-NWK, in French | right |
+| How many trucks are on the road? | 18 | right |
+| (new conversation) Reroute them to Philadelphia | asks who "them" is, changes nothing | right, but sounds as if it could reroute |
+| Where is truck T99? | says it does not exist | right |

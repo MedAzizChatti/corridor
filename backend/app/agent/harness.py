@@ -9,7 +9,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.answer import Answer, present
-from app.agent.llm import Message, Model
+from app.agent.llm import InvalidToolCall, Message, Model
 from app.agent.registry import ToolContext, ToolRegistry
 from app.models import Run, RunStep
 
@@ -53,18 +53,25 @@ async def _loop(
     history = list(messages)  # a copy: the caller keeps its own list
     seq = 0
 
-    async def save(step: RunStep, message: Message) -> None:
+    async def save(step: RunStep, message: Message | None) -> None:
         """Add one message to the log and to the history, so the two can never differ."""
         nonlocal seq
         seq += 1
         step.run_id, step.seq, step.message = run_id, seq, message
         ctx.session.add(step)
         await ctx.session.commit()  # also gives the connection back before a slow model call
-        history.append(message)
+        if message is not None:
+            history.append(message)
 
     for _ in range(max_steps):
         started = perf_counter()
-        reply = await model.complete(history, registry.schemas())
+        try:
+            reply = await model.complete(history, registry.schemas())
+        except InvalidToolCall as exc:
+            # The reply is lost, so there is nothing to add to the history. Ask again.
+            step = RunStep(kind="error", latency_ms=_ms_since(started), error=str(exc))
+            await save(step, None)
+            continue
         await save(
             RunStep(
                 kind="model",

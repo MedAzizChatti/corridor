@@ -7,12 +7,16 @@ Messages use the OpenAI chat format, because every provider we use speaks it.
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, BadRequestError
 
 Message = dict[str, Any]
 ToolSchema = dict[str, Any]
 
 CALL_TIMEOUT_S = 60
+
+
+class InvalidToolCall(Exception):
+    """The model wrote a tool call that the provider refused to pass on. Asking again can work."""
 
 
 @dataclass(frozen=True)
@@ -60,7 +64,13 @@ class OpenAIModel:
         request: dict[str, Any] = {"model": self._model, "messages": messages}
         if tools:  # some providers reject an empty list
             request["tools"] = tools
-        response = await self._client.chat.completions.create(**request)
+        try:
+            response = await self._client.chat.completions.create(**request)
+        except BadRequestError as exc:
+            # Groq checks tool names itself, so our registry never sees this mistake.
+            if exc.code == "tool_use_failed":
+                raise InvalidToolCall(str(exc)) from exc
+            raise
         message = response.choices[0].message
         return ModelReply(
             content=message.content,

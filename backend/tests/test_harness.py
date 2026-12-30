@@ -8,7 +8,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.harness import run_agent
-from app.agent.llm import Message, ModelReply, ScriptedModel, ToolCall
+from app.agent.llm import InvalidToolCall, Message, ModelReply, ScriptedModel, ToolCall
 from app.agent.registry import Tool, ToolArgs, ToolContext, ToolRegistry
 from app.models import Run, RunStep, Thread
 from tests.factories import make_company
@@ -160,6 +160,31 @@ async def test_model_failure_keeps_the_steps_before_it(ctx: ToolContext, run: Ru
 
     assert (run.status, run.error) == ("failed", "TimeoutError: provider is slow")
     assert [s.kind for s in await steps_of(ctx.session, run)] == ["model", "tool"]
+
+
+async def test_a_call_refused_by_the_provider_is_tried_again(ctx: ToolContext, run: Run) -> None:
+    model = ScriptedModel(
+        [ask(count("a")), InvalidToolCall("no tool 'JSON'"), ModelReply(content="Three.")]
+    )
+    await run_agent(run, model, REGISTRY, START, ctx)
+
+    assert (run.status, run.answer) == ("completed", "Three.")
+    assert model.calls[1] == model.calls[2]  # the model never sees its lost reply
+    steps = await steps_of(ctx.session, run)
+    assert [(s.seq, s.kind) for s in steps] == [
+        (1, "model"),
+        (2, "tool"),
+        (3, "error"),
+        (4, "model"),
+    ]
+    assert (steps[2].message, steps[2].error) == (None, "no tool 'JSON'")
+
+
+async def test_refused_calls_count_towards_max_steps(ctx: ToolContext, run: Run) -> None:
+    model = ScriptedModel([InvalidToolCall("again") for _ in range(5)])
+    await run_agent(run, model, REGISTRY, START, ctx, max_steps=2)
+
+    assert (run.status, len(model.calls)) == ("failed", 2)
 
 
 async def test_database_error_in_a_tool_still_marks_the_run_failed(

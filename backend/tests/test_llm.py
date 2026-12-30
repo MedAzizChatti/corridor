@@ -2,9 +2,16 @@ import json
 
 import httpx2 as httpx  # the HTTP library inside the OpenAI SDK
 import pytest
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, BadRequestError
 
-from app.agent.llm import Message, ModelReply, OpenAIModel, ScriptedModel, ToolCall
+from app.agent.llm import (
+    InvalidToolCall,
+    Message,
+    ModelReply,
+    OpenAIModel,
+    ScriptedModel,
+    ToolCall,
+)
 
 USER: Message = {"role": "user", "content": "hi"}
 TOOL = {"type": "function", "function": {"name": "get_hazards", "parameters": {}}}
@@ -62,6 +69,25 @@ async def test_tool_calls_round_trip_through_the_history() -> None:
     assert reply.tool_calls == [ToolCall("c1", "get_hazards", "{broken")]  # passed on untouched
     assert reply.as_message() == wire
     assert seen[0]["tools"] == [TOOL]
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [("tool_use_failed", InvalidToolCall), ("model_not_found", BadRequestError)],
+)
+async def test_a_refused_tool_call_is_the_models_mistake_other_400s_are_ours(
+    code: str, expected: type[Exception]
+) -> None:
+    # The real answer of Groq when gpt-oss-120b called a tool named JSON (30 December 2026).
+    error = {"message": "attempted to call tool 'JSON'", "code": code}
+    transport = httpx.MockTransport(lambda _: httpx.Response(400, json={"error": error}))
+    client = AsyncOpenAI(
+        base_url="https://llm.test/v1",
+        api_key="test",
+        http_client=httpx.AsyncClient(transport=transport),
+    )
+    with pytest.raises(expected, match="'JSON'"):
+        await OpenAIModel(client, "m").complete([USER], [TOOL])
 
 
 async def test_scripted_model_plays_replies_then_fails_loudly() -> None:

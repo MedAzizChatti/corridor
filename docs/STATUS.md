@@ -2,8 +2,8 @@
 
 _Update this at the end of every session (CLAUDE.md §11). The repo is the memory, not the chat._
 
-**Last updated:** 2026-12-29
-**Current phase:** Phase 5, S1 built; needs a real model, then stop 3 (eval runner)
+**Last updated:** 2026-12-30
+**Current phase:** Phase 5, S1 works with a real model; at stop 3 (eval runner)
 
 ## Done
 - Design session (grill-me): 25 ADRs in `docs/decisions/`, M1 definition of done (`docs/milestones/M1.md`), roadmap (`docs/milestones/M1-plan.md`), Phase 0 plan (`docs/plans/phase-0-setup.md`).
@@ -21,12 +21,12 @@ _Update this at the end of every session (CLAUDE.md §11). The repo is the memor
 - **Phase 3 built (2026-12-26):** the real Hurricane Sandy weather (Open-Meteo archive, 2012) recorded and replayed as a hazard polygon, on the map from 14:00 to 19:00 simulated UTC.
 - **Phase 4, the agent's part (2026-12-26):** model adapter + `ScriptedModel`, context builder, tables `threads` / `runs` / `run_steps` (migration 0004). 58 backend + 9 frontend tests in total.
 - **Phase 4 harness (2026-12-29):** tool registry + agent loop, written by the agent (ADR 0029). 81 backend tests.
-- **Phase 5, the agent's part (2026-12-29):** four read tools, artifacts (migration 0005), validated views with a fallback, runs over SSE, chat panel with tables and map focus. Checked in Chrome with a stand-in model, not yet with a real one. 110 backend + 16 frontend tests.
+- **Phase 5, the agent's part (2026-12-29):** four read tools, artifacts (migration 0005), validated views with a fallback, runs over SSE, chat panel with tables and map focus. Checked in Chrome with a stand-in model. 114 backend + 16 frontend tests.
 
 ## In progress
-- **Real model:** the developer creates a key; then S1 in English and French, and the model choice.
+- **Real model (2026-12-30):** Groq `openai/gpt-oss-120b`, 100 requests a day and 8,000 tokens a minute. S1 is correct in English and French. Open: it shows the table every time but the map only half the time.
 - **Stop 3:** the developer writes the eval runner. Guide: `docs/plans/phase-5-ask-map-table.md`.
-- To commit: the harness, then Phase 5, both on `feat/ask-map-table`.
+- To commit: the refused-tool-call fix, on `feat/ask-map-table`.
 - Known limits: a killed process leaves its run `running` (resume, Phase 6); no retries or fallback model yet (Phase 8).
 
 ## Next

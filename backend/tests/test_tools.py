@@ -138,6 +138,8 @@ async def test_only_shipments_with_the_storm_still_ahead_are_affected(ctx: ToolC
     assert f"a_{saved.id}" in result.content
     assert "3 shipments" in result.content and "6 orders" in result.content
     assert "Harbor Foods" not in result.content
+    # Without this, "which of them go to Philadelphia?" cannot be answered.
+    assert "S1 (T1, WEST to EAST)" in result.content
 
 
 async def test_unknown_or_finished_hazard_tells_the_model_what_exists(ctx: ToolContext) -> None:
@@ -161,6 +163,8 @@ async def test_hazards_exist_only_in_their_window(ctx: ToolContext) -> None:
 async def test_fleet_status_counts_and_filters(ctx: ToolContext) -> None:
     result = await call(ctx, "get_fleet_status")
     assert "6 trucks" in result.content and "3 in_transit" in result.content
+    # Without the codes, the model asked for T99 four times in a row.
+    assert "idle: T4, T5" in result.content
 
     await call(ctx, "get_fleet_status", status="idle")
     assert [row["code"] for row in (await artifact(ctx)).data["rows"]] == ["T4", "T5"]

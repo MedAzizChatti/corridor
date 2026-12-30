@@ -1,0 +1,87 @@
+"""Run the evals: uv run python -m evals [--case ID] [--tries 3]
+
+Real model, real tokens. A full run is saved in evals/results/, one file per model,
+so git shows what changed between two runs.
+"""
+
+import argparse
+import asyncio
+import json
+from itertools import groupby
+from pathlib import Path
+
+import httpx
+
+from app.agent.llm import Model, OpenAIModel, make_client
+from app.db import engine
+from app.settings import get_settings
+from app.world.routing import OsrmRouter
+from app.world.scenario import load_scenario
+from evals.cases import Case, load_cases
+from evals.run import Try, World, frozen_world, run_try, summarize
+
+ROOT = Path(__file__).parent
+SCENARIO = ROOT.parent / "scenarios" / "us_east.yaml"
+MARK = {True: "PASS", False: "FAIL", None: "????"}
+
+
+async def attempt(world: World, model: Model, case: Case, per_minute: int) -> Try:
+    """One try, then a pause so that the next one starts with a fresh per-minute budget."""
+    result = await run_try(world, model, case)
+    print(f"  {case.id}: {result.result} {'; '.join(result.reasons)}", flush=True)
+    share = 1.2 * result.model_calls / per_minute
+    await asyncio.sleep(60 * (1 if result.result == "error" else share))
+    return result
+
+
+async def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m evals")
+    parser.add_argument("--case", help="run only this case and save nothing")
+    parser.add_argument("--tries", type=int, default=3)
+    parser.add_argument("--requests-per-minute", type=int, default=10, help="the provider's limit")
+    args = parser.parse_args()
+
+    cases = [c for c in load_cases() if args.case in (None, c.id)]
+    if not cases:
+        parser.error(f"no case {args.case!r}")
+    settings = get_settings()
+    if not settings.llm_model:
+        parser.error("LLM_MODEL is not set")
+    name = settings.llm_model
+    model = OpenAIModel(make_client(settings.llm_base_url, settings.llm_api_key), name)
+    scenario = load_scenario(SCENARIO)
+    out = ROOT / "results" / f"{name.replace('/', '-').replace(':', '-')}.json"
+
+    done = []
+    async with httpx.AsyncClient() as client:
+        router = OsrmRouter(client, settings.osrm_url)
+        cases.sort(key=lambda c: c.world_time)
+        for world_time, group in groupby(cases, key=lambda c: c.world_time):
+            # Building takes seconds, so cases at the same moment share one world.
+            async with frozen_world(engine, scenario, router, world_time) as world:
+                for case in group:
+                    tries: list[Try] = []
+                    for _ in range(args.tries):
+                        result = await attempt(world, model, case, args.requests_per_minute)
+                        if result.result == "error":  # we do not know: ask once more
+                            result = await attempt(world, model, case, args.requests_per_minute)
+                        tries.append(result)
+                    done.append(summarize(case.id, tries))
+                    if args.case is None:  # after every case, so a stopped run keeps what it has
+                        report = {
+                            "model": settings.llm_model,
+                            "scenario": SCENARIO.name,
+                            "cases": done,
+                        }
+                        text = json.dumps(report, indent=2, ensure_ascii=False)
+                        out.write_text(text + "\n", encoding="utf-8", newline="\n")
+    await engine.dispose()
+
+    print()
+    for row in done:
+        passed = sum(t["result"] == "pass" for t in row["tries"])
+        print(f"{MARK[row['pass_all']]}  {row['id']}  {passed}/{len(row['tries'])}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

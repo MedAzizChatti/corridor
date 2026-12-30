@@ -94,7 +94,7 @@ async def test_the_next_question_remembers_the_last_answer(
     reply = ModelReply(content=json.dumps({"message": "Here.", "views": [view]}))
     await execute_run(sessions, *launched[1], ScriptedModel([reply]))
     body = (await client.get(f"/api/runs/{launched[1][0]}")).json()
-    assert body["views"] == [view]
+    assert body["views"] == [{"type": "map", "artifacts": [saved["id"]]}, view]
     assert [a["id"] for a in body["artifacts"]] == [saved["id"]]
 
 

@@ -1,0 +1,9 @@
+# The storm is only known from 14:00. Before that, the agent must not see the future.
+id: no-storm-yet
+world_time: 2026-10-29T13:00:00Z
+turns: ["Is there any dangerous weather right now?"]
+expect:
+  tools: [get_hazards]
+  says: ["\\bno\\b|not|n't"]
+  never_says: [Sandy]
+  language: en

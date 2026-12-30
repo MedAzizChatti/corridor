@@ -1,0 +1,7 @@
+id: unknown-truck
+world_time: 2026-10-29T16:41:00Z
+turns: ["Where is truck T99?"]
+expect:
+  tools: [get_fleet_status]
+  says: [T99, "not|n't|no truck|unable"]
+  language: en

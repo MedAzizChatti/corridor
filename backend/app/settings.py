@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://openrouter.ai/api/v1"
     llm_model: str = ""
     llm_api_key: str = ""
+    # Used when the first provider is busy or down (ADR 0023). Empty = no backup.
+    llm_fallback_base_url: str = ""
+    llm_fallback_model: str = ""
+    llm_fallback_api_key: str = ""
 
 
 @lru_cache

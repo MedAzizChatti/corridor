@@ -1,0 +1,7 @@
+id: trucks-on-the-road
+world_time: 2026-10-29T18:00:00Z
+turns: ["How many trucks are on the road?"]
+expect:
+  tools: [get_fleet_status]
+  says: ['\b(14|fourteen)\b']
+  language: en

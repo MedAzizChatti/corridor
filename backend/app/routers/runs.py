@@ -13,7 +13,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.llm import Message, OpenAIModel, make_client
+from app.agent.llm import Message, open_model
 from app.agent.service import SessionFactory, create_run, execute_run
 from app.db import SessionLocal
 from app.models import Artifact, Company, Run, RunStep, SimState, Thread
@@ -51,9 +51,7 @@ def get_launcher() -> Launcher:
 async def _work(run_id: int, messages: list[Message]) -> None:
     settings = get_settings()
     try:
-        # Ollama needs no key, but the SDK refuses an empty one.
-        async with make_client(settings.llm_base_url, settings.llm_api_key or "none") as client:
-            model = OpenAIModel(client, settings.llm_model)
+        async with open_model(settings) as model:
             await execute_run(SessionLocal, run_id, messages, model)
     except Exception:  # nobody awaits this task, so an error here would be silent
         log.exception("run %s stopped", run_id)

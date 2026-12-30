@@ -1,0 +1,12 @@
+id: s1-affected-en
+world_time: 2026-10-29T16:41:00Z
+turns: ["Which deliveries are affected by the storm?"]
+expect:
+  tools: [find_affected_shipments]
+  artifact:
+    type: shipments
+    codes: [S001, S004, S005, S006, S007, S009, S010, S011, S013, S014, S015, S017, S018, S019, S021, S022, S023, S024]
+  says: ['\b(18|eighteen)\b']
+  never_says: ['(across|on|using|(carried|driven|transported) by) (13|thirteen) trucks'] # 13 is how many are inside the storm
+  views: [map, table]
+  language: en

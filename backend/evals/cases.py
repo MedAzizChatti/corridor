@@ -39,11 +39,12 @@ class Expect(Spec):
     tools: list[str] = []  # each must be called without an error; others are allowed
     artifact: ExpectedArtifact | None = None
     proposes: list[str] | None = None  # the shipments of the last proposal; [] = no proposal
+    to: str | None = None  # the warehouse of the last proposal
     waits: bool = False  # the run must end waiting for a person, so there is no answer yet
     views: list[Literal["map", "table", "chart", "gantt"]] = []
     says: list[re.Pattern[str]] = []  # every pattern must be found in the message
     never_says: list[re.Pattern[str]] = []
-    language: Literal["en", "fr"] | None = None
+    language: Literal["en", "fr", "es"] | None = None
 
     @model_validator(mode="after")
     def checks_something(self) -> Self:
@@ -54,10 +55,12 @@ class Expect(Spec):
 
 class Case(Spec):
     id: str
+    world: Literal["us_east", "spain_valencia"] = "us_east"  # a file in scenarios/
     world_time: UtcDatetime
     turns: list[str] = Field(min_length=1)  # one conversation; the last answer is graded
     role: Role = "dispatcher"  # who is logged in
     waiting: Waiting | None = None
+    notes: dict[str, str] = {}  # shipment -> a customer note on its first order
     decision: Decision | None = None
     expect: Expect
 

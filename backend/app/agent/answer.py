@@ -17,7 +17,7 @@ from app.models import Artifact, Run
 PLACES = {"hazards", "shipments", "trucks", "warehouses", "reroute_plan"}
 POSSIBLE = {
     "map": PLACES,
-    "table": PLACES | {"schedule", "metrics"},
+    "table": PLACES | {"schedule", "metrics", "orders"},
     "chart": {"metrics"},
     "gantt": {"schedule"},
 }
@@ -27,6 +27,7 @@ DEFAULT_VIEW: dict[str, Literal["table", "chart", "gantt"]] = {
     "trucks": "table",
     "warehouses": "table",
     "reroute_plan": "table",
+    "orders": "table",
     "metrics": "chart",
     "schedule": "gantt",
 }

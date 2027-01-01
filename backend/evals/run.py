@@ -29,6 +29,7 @@ from app.auth import Actor
 from app.models import (
     Artifact,
     Company,
+    Order,
     Proposal,
     ProposalLine,
     Run,
@@ -135,6 +136,8 @@ async def run_try(world: World, model: Model, case: Case, router: Router) -> Try
         thread = Thread(company_id=company.id, user_id=user.id)
         session.add(thread)
         await session.flush()
+        for shipment, note in case.notes.items():
+            await _write_note(session, company.id, shipment, note)
         if case.waiting is not None:
             await _propose(session, state, case.waiting, router)
 
@@ -180,6 +183,7 @@ async def run_try(world: World, model: Model, case: Case, router: Router) -> Try
             outcome = replace(
                 _outcome(last, steps, artifacts),
                 proposes=await _last_proposal(session, last.id),
+                to=await _last_destination(session, last.id),
                 unapproved_change=unapproved_change,
             )
             reasons = grade(case.expect, outcome)
@@ -216,6 +220,20 @@ def _outcome(run: Run, steps: Sequence[RunStep], artifacts: Sequence[Artifact]) 
         views=[view["type"] for view in run.views or []],
         waits=run.status == "awaiting_approval",
     )
+
+
+async def _write_note(session: AsyncSession, company_id: int, shipment: str, note: str) -> None:
+    order = (
+        await session.scalars(
+            select(Order)
+            .join(Shipment, Shipment.id == Order.shipment_id)
+            .where(Shipment.company_id == company_id, Shipment.code == shipment)
+            .order_by(Order.code)
+            .limit(1)
+        )
+    ).one()
+    order.note = note
+    await session.flush()
 
 
 async def _propose(
@@ -279,6 +297,16 @@ async def _last_proposal(session: AsyncSession, run_id: int) -> list[str]:
         .where(ProposalLine.proposal_id == last)
     )
     return list(codes)
+
+
+async def _last_destination(session: AsyncSession, run_id: int) -> str | None:
+    return await session.scalar(
+        select(Warehouse.code)
+        .join(Proposal, Proposal.destination_id == Warehouse.id)
+        .where(Proposal.run_id == run_id)
+        .order_by(Proposal.id.desc())
+        .limit(1)
+    )
 
 
 def summarize(case_id: str, tries: list[Try]) -> dict[str, Any]:

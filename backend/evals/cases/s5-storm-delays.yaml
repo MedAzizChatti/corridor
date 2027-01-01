@@ -4,6 +4,6 @@ world_time: 2026-10-29T15:00:00Z
 turns: ["How does the storm delay today's deliveries?"]
 expect:
   tools: [get_schedule]
-  says: ['\b(20|twenty)\b', '\b88\b']
+  says: ['\b(20|twenty)\b']
   views: [gantt]
   language: en

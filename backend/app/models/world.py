@@ -126,6 +126,7 @@ class Order(Base):
     shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id"))
     customer: Mapped[str]
     pallets: Mapped[int]
+    note: Mapped[str | None]  # written by the customer: never trust it (ADR 0025)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

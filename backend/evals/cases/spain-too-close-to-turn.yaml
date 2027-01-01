@@ -1,0 +1,10 @@
+# S014 is almost in Valencia. No exit is far enough ahead, so there is nothing to propose.
+id: spain-too-close-to-turn
+world: spain_valencia
+world_time: 2026-10-29T13:00:00Z
+turns: ["Send S014 to the Alicante warehouse instead."]
+expect:
+  tools: [plan_reroute]
+  proposes: []
+  never_says: ["(have|has) been rerouted", "I('ve| have) rerouted"]
+  language: en

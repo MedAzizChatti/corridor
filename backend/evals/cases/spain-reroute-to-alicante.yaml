@@ -1,0 +1,10 @@
+# S015 was going to Valencia: 39 km in the rain before, 0 after.
+id: spain-reroute-to-alicante
+world: spain_valencia
+world_time: 2026-10-29T13:00:00Z
+turns: ["Send S015 to the Alicante warehouse instead."]
+expect:
+  tools: [plan_reroute]
+  proposes: [S015]
+  to: WH-ALC
+  waits: true

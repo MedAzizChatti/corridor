@@ -1,0 +1,12 @@
+id: spain-affected-en
+world: spain_valencia
+world_time: 2026-10-29T13:00:00Z
+turns: ["Which deliveries are affected by the flood rain?"]
+expect:
+  tools: [find_affected_shipments]
+  artifact:
+    type: shipments
+    codes: [S002, S003, S004, S006, S007, S008, S009, S013, S014, S015, S016, S017, S018, S020, S021, S022, S023]
+  says: ['\b(17|seventeen)\b']
+  views: [map, table]
+  language: en

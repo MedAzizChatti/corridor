@@ -7,10 +7,13 @@ so git shows what changed between two runs.
 import argparse
 import asyncio
 import json
+import logging
+from datetime import datetime
 from itertools import groupby
 from pathlib import Path
 
 import httpx
+import structlog
 
 from app.agent.llm import Model, OpenAIModel, ReliableModel, make_client
 from app.db import engine
@@ -21,7 +24,7 @@ from evals.cases import Case, load_cases
 from evals.run import Try, World, frozen_world, run_try, summarize
 
 ROOT = Path(__file__).parent
-SCENARIO = ROOT.parent / "scenarios" / "us_east.yaml"
+SCENARIOS = ROOT.parent / "scenarios"
 MARK = {True: "PASS", False: "FAIL", None: "????"}
 
 
@@ -40,6 +43,8 @@ async def main() -> None:
     parser.add_argument("--tries", type=int, default=3)
     parser.add_argument("--requests-per-minute", type=int, default=10, help="the provider's limit")
     args = parser.parse_args()
+    # The report is printed here; one log line per step would hide it.
+    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(logging.ERROR))
 
     cases = [c for c in load_cases() if args.case in (None, c.id)]
     if not cases:
@@ -51,14 +56,17 @@ async def main() -> None:
     # No backup here: a result must belong to one model.
     main_model = OpenAIModel(make_client(settings.llm_base_url, settings.llm_api_key), name)
     model = ReliableModel([main_model])
-    scenario = load_scenario(SCENARIO)
     out = ROOT / "results" / f"{name.replace('/', '-').replace(':', '-')}.json"
 
     done = []
     async with httpx.AsyncClient() as client:
         router = OsrmRouter(client, settings.osrm_url)
-        cases.sort(key=lambda c: c.world_time)
-        for world_time, group in groupby(cases, key=lambda c: c.world_time):
+
+        def moment(case: Case) -> tuple[str, datetime]:
+            return case.world, case.world_time
+
+        for (world_name, world_time), group in groupby(sorted(cases, key=moment), key=moment):
+            scenario = load_scenario(SCENARIOS / f"{world_name}.yaml")
             # Building takes seconds, so cases at the same moment share one world.
             async with frozen_world(engine, scenario, router, world_time) as world:
                 for case in group:
@@ -74,7 +82,6 @@ async def main() -> None:
                     if args.case is None:  # after every case, so a stopped run keeps what it has
                         report = {
                             "model": settings.llm_model,
-                            "scenario": SCENARIO.name,
                             "cases": done,
                         }
                         text = json.dumps(report, indent=2, ensure_ascii=False)

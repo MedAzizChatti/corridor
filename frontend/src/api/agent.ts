@@ -66,6 +66,14 @@ export type ScheduleRow = {
   delay_min: number
   late: boolean
 }
+export type OrderNoteRow = {
+  code: string
+  shipment: string
+  customer: string
+  pallets: number
+  due_at: string
+  note: string | null
+}
 export type Metric = 'on_time_rate' | 'average_delay' | 'deliveries'
 export type MetricRow = { code: string; value: number; deliveries: number }
 
@@ -83,6 +91,7 @@ export type Artifact =
   | Saved<'hazards', HazardRow>
   | Saved<'reroute_plan', RerouteRow>
   | Saved<'schedule', ScheduleRow>
+  | Saved<'orders', OrderNoteRow>
   | Saved<'metrics', MetricRow, { metric: Metric; group_by: 'warehouse' | 'day' }>
 
 export type View = { type: 'map' | 'table' | 'chart' | 'gantt'; artifacts: string[] }

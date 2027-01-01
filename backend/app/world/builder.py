@@ -103,6 +103,7 @@ async def build_world(session: AsyncSession, scenario: Scenario, router: Router)
                     shipment_id=shipment.id,
                     customer=rng.choice(spec.customers),
                     pallets=rng.randint(*spec.pallets),
+                    note=scenario.order_notes.get(f"O{order_number:04d}"),
                     due_at=shipment.planned_arrival_at + slack,
                 )
             )

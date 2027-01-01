@@ -119,3 +119,11 @@ async def test_routing_failure_leaves_no_partial_world(db_session: AsyncSession)
 def test_us_east_yaml_loads() -> None:
     scenario = load_scenario(Path(__file__).parents[1] / "scenarios/us_east.yaml")
     assert len(scenario.warehouses) == 6
+
+
+def test_spain_valencia_yaml_loads() -> None:
+    scenario = load_scenario(Path(__file__).parents[1] / "scenarios/spain_valencia.yaml")
+    assert scenario.slug == "levante-valencia"
+    assert scenario.company.timezone == "Europe/Madrid"
+    assert scenario.company.display_units == "metric"
+    assert [h.kind for h in scenario.hazards] == ["rain"]

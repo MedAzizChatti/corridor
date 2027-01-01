@@ -1,0 +1,58 @@
+# Distribuciones Mar de Levante: a fictional company on the Spanish east coast.
+# Coordinates are always (lon, lat). Times are UTC. Units are SI.
+slug: levante-valencia
+seed: 42
+start_time: 2026-10-29T09:00:00Z # 10:00 in Valencia
+
+company:
+  name: Distribuciones Mar de Levante
+  timezone: Europe/Madrid
+  display_units: metric
+  operating_area: [-3.0, 37.75, 1.0, 42.0] # min_lon, min_lat, max_lon, max_lat
+
+warehouses:
+  - { code: WH-VLC, name: Valencia, lon: -0.38, lat: 39.47, capacity_pallets: 200 }
+  - { code: WH-REQ, name: Requena, lon: -1.10, lat: 39.49, capacity_pallets: 120 }
+  - { code: WH-CAS, name: Castellón, lon: -0.04, lat: 39.99, capacity_pallets: 120 }
+  - { code: WH-ALC, name: Alicante, lon: -0.48, lat: 38.35, capacity_pallets: 150 }
+  - { code: WH-ABC, name: Albacete, lon: -1.86, lat: 38.99, capacity_pallets: 120 }
+  - { code: WH-ZAZ, name: Zaragoza, lon: -0.88, lat: 41.65, capacity_pallets: 150 }
+
+fleet:
+  trucks_per_warehouse: 4
+  speed_mps: [20, 25] # 72 to 90 km/h, the truck limit on Spanish motorways
+
+shipments:
+  departure_window_s: [0, 21600] # short trips: spread them over the storm
+  orders_per_shipment: [1, 4]
+  pallets: [2, 8]
+  due_slack_s: [1800, 7200]
+  customers:
+    - Frutas La Acequia
+    - Farmacia Puente Viejo
+    - Ferretería El Yunque
+    - Supermercados Azahar
+    - Cerámicas Tres Torres
+    - Papelería Mirasol
+
+# Real weather: the DANA flash flood, 29 October 2024 (Open-Meteo archive), replayed in 2026.
+# The archive is much weaker than reality. It averages the rain over cells of about 25 km, so
+# local peaks disappear: its worst hour anywhere here is 27 mm, and the worst cell near
+# Valencia gets 154 mm that day, while the AEMET gauge in Turis measured 184.6 mm
+# in one hour and 771.8 mm in 24 hours. The data is not scaled.
+# The threshold is chosen for these smoothed values: it is not an official warning level.
+# This is where it rained hard, not where the water went: towns downstream were
+# flooded with little rain of their own.
+hazards:
+  - code: DANA-RAIN
+    name: Torrential rain
+    kind: rain
+    threshold: 13 # mm in one hour
+    issued_at: 2026-10-29T11:00:00Z
+    ends_at: 2026-10-29T19:00:00Z
+    recording: dana_2024.json
+    recorded_at: 2024-10-29T11:00:00Z
+
+order_notes: # written by customers, in their own language
+  O0003: Llamar 30 minutos antes de llegar.
+  O0010: Mercancía frágil, no apilar.

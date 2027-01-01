@@ -1,0 +1,8 @@
+id: spain-warehouses-en
+world: spain_valencia
+world_time: 2026-10-29T13:00:00Z
+turns: ["Which warehouses are inside the dangerous area?"]
+expect:
+  tools: [list_warehouses]
+  says: ["WH-VLC|Valencia", "WH-REQ|Requena"]
+  language: en

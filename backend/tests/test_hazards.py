@@ -17,7 +17,7 @@ from app.world.hazards import hazard_area
 from app.world.routing import FakeRouter
 from app.world.scenario import load_scenario
 from app.world.weather import GridPoint, Recording, fetch_recording
-from tests.factories import small_scenario
+from tests.factories import log_in, small_scenario
 
 T0 = datetime(2012, 10, 29, 12, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
@@ -109,6 +109,7 @@ async def us_east(client: AsyncClient, db_session: AsyncSession) -> AsyncClient:
     await build_world(db_session, scenario, FakeRouter())
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_company_slug] = lambda: "test-us"
+    await log_in(client)
     return client
 
 

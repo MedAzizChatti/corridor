@@ -1,28 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { fetchSession, logOut, type Session, type User } from './api/auth'
 import { fetchHealth, type Health } from './api/health'
 import { setSpeed, type SimSnapshot, type Speed, subscribeSim, type TruckPosition } from './api/sim'
 import { fetchHazards, fetchWorld, type Hazards, type World } from './api/world'
 import { ChatPanel } from './chat/ChatPanel'
+import { LoginPage } from './LoginPage'
 import { HAZARD_COLOR, STATUS_COLORS } from './map/colors'
 import { FleetMap } from './map/FleetMap'
 import type { Focus } from './map/focus'
 
 const NO_TRUCKS: TruckPosition[] = []
 
+/** Says nothing while all is well. */
 function HealthBadge({ health }: { health: Health | null }) {
-  if (health === null) {
-    return <span className="rounded-full bg-gray-200 px-3 py-1 text-gray-700">Checking…</span>
-  }
-  if (health.status === 'ok') {
-    // postgis_version() returns e.g. "3.5 USE_GEOS=1 USE_PROJ=1"; keep the number only.
-    const version = health.postgis_version?.split(' ')[0]
-    return (
-      <span className="rounded-full bg-green-100 px-3 py-1 text-green-800">
-        DB ok · PostGIS {version}
-      </span>
-    )
-  }
+  if (health === null || health.status === 'ok') return null
   return (
     // detail says which part failed: "database unavailable" (503) or "backend unreachable".
     <span className="rounded-full bg-red-100 px-3 py-1 text-red-800">
@@ -48,7 +40,37 @@ function localTime(iso: string, timeZone: string): string {
   }).format(new Date(iso))
 }
 
+/** Decides which page to show: loading, login, or the dispatch page. */
 export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined) // undefined = loading
+
+  useEffect(() => {
+    fetchSession().then(setSession)
+  }, [])
+
+  /** Back to the login page, but only when the backend really says that nobody is logged in. */
+  async function checkSession() {
+    const next = await fetchSession()
+    if (next && !next.user) setSession(next)
+  }
+
+  if (session === undefined) return null
+  if (session?.user) {
+    return (
+      <Dashboard
+        key={session.user.username} // another person starts with an empty page
+        user={session.user}
+        onSessionEnd={() => void checkSession()}
+      />
+    )
+  }
+  if (session) return <LoginPage demo={session.demo_login} onLogin={setSession} />
+  return <p className="p-8">The backend does not answer. Start it, then reload the page.</p>
+}
+
+type Props = { user: User; onSessionEnd: () => void }
+
+function Dashboard({ user, onSessionEnd }: Props) {
   const [health, setHealth] = useState<Health | null>(null)
   const [world, setWorld] = useState<World | null | undefined>(undefined) // undefined = loading
   const [routes, setRoutes] = useState<World['routes'] | null>(null) // newer than world.routes
@@ -62,6 +84,15 @@ export default function App() {
     fetchWorld().then(setWorld)
     return subscribeSim(setSim, setConnected)
   }, [])
+
+  // Losing the stream can also mean that the login ended.
+  const sessionEnd = useRef(onSessionEnd)
+  useEffect(() => {
+    sessionEnd.current = onSessionEnd
+  })
+  useEffect(() => {
+    if (!connected) sessionEnd.current()
+  }, [connected])
 
   // The stream only says which hazards exist; download the shapes when that list changes.
   const hazardCodes = sim?.hazards.join() ?? ''
@@ -129,6 +160,16 @@ export default function App() {
         <div className="ml-auto flex items-center gap-2">
           {!connected && <span className="text-red-700">Live data lost, reconnecting…</span>}
           <HealthBadge health={health} />
+          <span>
+            {user.username} <span className="text-gray-600">({user.role})</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void logOut().then(onSessionEnd)}
+            className="cursor-pointer rounded border border-gray-300 px-3 py-1 transition-colors hover:bg-gray-100"
+          >
+            Log out
+          </button>
         </div>
       </header>
       <main className="flex min-h-0 flex-1 flex-col md:flex-row">
@@ -145,6 +186,7 @@ export default function App() {
             </div>
             <aside className="h-1/2 border-t border-gray-200 md:h-full md:w-[28rem] md:border-t-0 md:border-l">
               <ChatPanel
+                user={user}
                 company={world.company}
                 simTime={sim?.sim_time}
                 onFocus={setFocus}

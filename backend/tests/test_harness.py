@@ -12,7 +12,7 @@ from app.agent.llm import InvalidToolCall, Message, ModelReply, ScriptedModel, T
 from app.agent.registry import Tool, ToolArgs, ToolContext, ToolRegistry
 from app.models import Run, RunStep, Thread
 from app.world.routing import FakeRouter
-from tests.factories import make_company
+from tests.factories import DISPATCHER, make_company
 
 START: list[Message] = [
     {"role": "system", "content": "You are a test."},
@@ -47,9 +47,9 @@ async def cancel_run(ctx: ToolContext, args: NoArgs) -> str:
 
 REGISTRY = ToolRegistry(
     [
-        Tool("count_trucks", "Count trucks by status.", CountArgs, count_trucks),
-        Tool("broken_sql", "Has a bug.", NoArgs, broken_sql),
-        Tool("cancel_run", "Cancels the run.", NoArgs, cancel_run),
+        Tool("count_trucks", "Count trucks by status.", CountArgs, count_trucks, "dispatcher"),
+        Tool("broken_sql", "Has a bug.", NoArgs, broken_sql, "dispatcher"),
+        Tool("cancel_run", "Cancels the run.", NoArgs, cancel_run, "dispatcher"),
     ]
 )
 
@@ -80,7 +80,9 @@ async def run(db_session: AsyncSession) -> Run:
 @pytest.fixture
 async def ctx(db_session: AsyncSession, run: Run) -> ToolContext:
     thread = await db_session.get_one(Thread, run.thread_id)
-    return ToolContext(db_session, thread.company_id, run.id, run.sim_time, FakeRouter())
+    return ToolContext(
+        db_session, thread.company_id, run.id, run.sim_time, FakeRouter(), DISPATCHER
+    )
 
 
 async def steps_of(session: AsyncSession, run: Run) -> Sequence[RunStep]:

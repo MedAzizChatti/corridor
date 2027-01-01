@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.registry import Tool, ToolArgs, ToolContext, ToolError, ToolRegistry, ToolResult
 from app.world.routing import FakeRouter
+from tests.factories import DISPATCHER
 
 CTX = ToolContext(
     session=cast(AsyncSession, None),  # the fake tool never touches the database
@@ -17,6 +18,7 @@ CTX = ToolContext(
     run_id=1,
     sim_time=datetime(2026, 10, 29, 14, tzinfo=UTC),
     router=FakeRouter(),
+    actor=DISPATCHER,
 )
 
 
@@ -33,7 +35,7 @@ async def find_truck(ctx: ToolContext, args: TruckArgs) -> str:
     return f"{args.code} limit={args.limit} company={ctx.company_id}"
 
 
-FIND_TRUCK = Tool("find_truck", "Find one truck by its code.", TruckArgs, find_truck)
+FIND_TRUCK = Tool("find_truck", "Find one truck by its code.", TruckArgs, find_truck, "dispatcher")
 
 
 @pytest.fixture

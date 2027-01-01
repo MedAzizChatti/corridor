@@ -1,12 +1,15 @@
 """Small helpers that build valid rows for tests."""
 
 from geoalchemy2 import WKTElement
+from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
+from app.auth import Actor
 from app.models import Company, Shipment, Truck, Warehouse
 from app.world.scenario import Scenario
 
+DISPATCHER = Actor("dana", "dispatcher")
 PHILADELPHIA = (-75.17, 39.95)
 
 
@@ -127,3 +130,9 @@ async def trip_to_change(
     )
     shipment, warehouse = rows.one()
     return shipment, warehouse
+
+
+async def log_in(client: AsyncClient, role: str = "manager") -> None:
+    """The client keeps the cookie. The app must already use the test database."""
+    response = await client.post("/api/auth/demo", json={"role": role})
+    assert response.status_code == 200, response.text

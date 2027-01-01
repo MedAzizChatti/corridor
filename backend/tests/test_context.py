@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from app.agent.context import ArtifactRef, Turn, WorldHeader, build_messages
 
 NOW = datetime(2026, 10, 29, 14, 0, tzinfo=UTC)
-WORLD = WorldHeader("Atlas Distribution", NOW, "America/New_York", "imperial")
+WORLD = WorldHeader("Atlas Distribution", NOW, "America/New_York", "imperial", "dispatcher")
 
 
 def test_first_message_has_only_the_system_prompt_and_the_question() -> None:

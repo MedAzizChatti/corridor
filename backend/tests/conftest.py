@@ -1,5 +1,6 @@
 """Shared pytest fixtures. pytest loads this file automatically."""
 
+import os
 from collections.abc import AsyncIterator
 
 import pytest
@@ -7,14 +8,19 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.main import app
-from app.settings import get_settings
+os.environ["DEMO_LOGIN"] = "true"  # before the settings are read, whatever .env says
+
+from app.main import app  # noqa: E402
+from app.settings import get_settings  # noqa: E402
 
 
 @pytest.fixture
 async def client() -> AsyncIterator[AsyncClient]:
     # ASGITransport calls the FastAPI app directly in memory: no server, no port.
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    # https: the login cookie is `Secure`. The header is what our own page always sends.
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="https://test", headers={"X-Corridor-CSRF": "1"}
+    ) as c:
         yield c  # the test runs here
     # Cleanup after the test: undo any dependency override a test installed.
     app.dependency_overrides.clear()

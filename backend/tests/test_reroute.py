@@ -3,6 +3,7 @@
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -11,9 +12,11 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.decisions import reject
 from app.agent.llm import ModelReply, ScriptedModel, ToolCall
 from app.agent.registry import ToolContext, ToolResult
 from app.agent.service import REGISTRY, SessionFactory, create_run, execute_run
+from app.auth import Actor
 from app.db import get_db
 from app.main import app
 from app.models import (
@@ -28,15 +31,17 @@ from app.models import (
     Shipment,
     SimState,
     Thread,
+    TransferOrder,
     Truck,
+    User,
     Warehouse,
 )
-from app.routers.runs import get_launcher
+from app.routers.runs import get_launcher, run_events
 from app.routers.sim import get_company_slug
 from app.sim.leader import step
 from app.world.builder import build_world
 from app.world.routing import FakeRouter
-from tests.factories import long_trips, make_company
+from tests.factories import DISPATCHER, log_in, long_trips, make_company
 
 
 @pytest.fixture
@@ -62,7 +67,9 @@ async def run(db_session: AsyncSession, company: Company) -> Run:
 
 @pytest.fixture
 def ctx(db_session: AsyncSession, company: Company, run: Run) -> ToolContext:
-    return ToolContext(db_session, company.id, run.id, run.sim_time, FakeRouter(), "1:c1")
+    return ToolContext(
+        db_session, company.id, run.id, run.sim_time, FakeRouter(), DISPATCHER, "1:c1"
+    )
 
 
 @pytest.fixture
@@ -224,7 +231,7 @@ async def test_a_plan_of_another_conversation_cannot_be_proposed(
     ctx.session.add(stranger)
     await ctx.session.flush()
     theirs = ToolContext(
-        ctx.session, other.company_id, stranger.id, ctx.sim_time, FakeRouter(), "1:c1"
+        ctx.session, other.company_id, stranger.id, ctx.sim_time, FakeRouter(), DISPATCHER, "1:c1"
     )
     assert (await call(theirs, "draft_transfer_order", plan=plan)).is_error
 
@@ -261,11 +268,16 @@ async def pause_run(
 
 
 @pytest.fixture
-def launched(client: AsyncClient, db_session: AsyncSession) -> list[int]:
+async def launched(client: AsyncClient, db_session: AsyncSession, run: Run) -> list[int]:
     calls: list[int] = []
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_company_slug] = lambda: "test-world"
     app.dependency_overrides[get_launcher] = lambda: calls.append
+    await log_in(client)
+    me = await db_session.scalar(select(User).where(User.username == "demo-manager"))
+    assert me is not None
+    (await db_session.get_one(Thread, run.thread_id)).user_id = me.id
+    await db_session.commit()
     return calls
 
 
@@ -352,3 +364,105 @@ async def test_a_run_continues_after_a_crash(ctx: ToolContext, run: Run, session
     assert (run.status, run.answer) == ("completed", "Three.")
 
     await execute_run(sessions, run.id, ScriptedModel([]), FakeRouter())  # finished: no call
+
+
+# --- Who may decide
+
+
+async def test_a_dispatcher_cannot_approve_by_any_way(
+    client: AsyncClient,
+    launched: list[int],
+    ctx: ToolContext,
+    company: Company,
+    run: Run,
+    sessions: SessionFactory,
+) -> None:
+    proposal = await pause_run(ctx, company, run, sessions)
+    await log_in(client, "dispatcher")
+
+    # 1. The button, without the page that hides it.
+    assert (await client.post(f"/api/proposals/{proposal.id}/approve")).status_code == 403
+    # 2. The agent: the tool refuses, whatever the model was told (S6).
+    refused = await call(ctx, "approve_transfer_order", proposal_id=proposal.id)
+    assert refused.is_error and "manager" in refused.content
+    # 3. Rejecting the proposal of someone else.
+    assert (await client.post(f"/api/proposals/{proposal.id}/reject", json={})).status_code == 403
+
+    await ctx.session.refresh(proposal)
+    assert proposal.status == "pending" and launched == []
+
+
+async def test_even_for_a_manager_the_agent_only_points_at_the_button(
+    ctx: ToolContext, company: Company, run: Run, sessions: SessionFactory
+) -> None:
+    manager = replace(ctx, actor=Actor("maya", "manager"))
+    assert "No transfer order" in (await call(manager, "approve_transfer_order")).content
+    proposal = await pause_run(ctx, company, run, sessions)
+    for arguments in ({}, {"proposal_id": proposal.id}):
+        result = await call(manager, "approve_transfer_order", **arguments)
+        assert f"proposal {proposal.id}" in result.content and "NOT approved" in result.content
+    assert (await call(manager, "approve_transfer_order", proposal_id=0)).is_error
+    await ctx.session.refresh(proposal)
+    assert proposal.status == "pending"
+
+
+async def test_a_manager_sees_and_approves_what_a_dispatcher_asked(
+    client: AsyncClient,
+    launched: list[int],
+    ctx: ToolContext,
+    company: Company,
+    run: Run,
+    sessions: SessionFactory,
+) -> None:
+    await log_in(client, "dispatcher")
+    dana = await ctx.session.scalar(select(User).where(User.username == "demo-dispatcher"))
+    assert dana is not None
+    (await ctx.session.get_one(Thread, run.thread_id)).user_id = dana.id
+    proposal = await pause_run(ctx, company, run, sessions)
+    assert (await client.get(f"/api/runs/{run.id}")).status_code == 200
+
+    await log_in(client, "manager")
+    assert (await client.get(f"/api/runs/{run.id}")).status_code == 404  # not their conversation
+    [waiting] = (await client.get("/api/proposals")).json()
+    assert (waiting["id"], waiting["asked_by"]) == (proposal.id, "demo-dispatcher")
+    assert waiting["lines"][0]["storm_km_new"] is not None
+
+    response = await client.post(f"/api/proposals/{proposal.id}/approve")
+    assert response.json()["status"] == "executed"
+    approved_by = select(TransferOrder.approved_by).where(TransferOrder.proposal_id == proposal.id)
+    assert await ctx.session.scalar(approved_by) == "demo-manager"
+    assert (await client.get("/api/proposals")).json() == []
+
+
+async def test_a_dispatcher_may_withdraw_their_own_proposal(
+    client: AsyncClient,
+    launched: list[int],
+    ctx: ToolContext,
+    company: Company,
+    run: Run,
+    sessions: SessionFactory,
+) -> None:
+    await log_in(client, "dispatcher")
+    dana = await ctx.session.scalar(select(User).where(User.username == "demo-dispatcher"))
+    assert dana is not None
+    (await ctx.session.get_one(Thread, run.thread_id)).user_id = dana.id
+    proposal = await pause_run(ctx, company, run, sessions)
+    response = await client.post(f"/api/proposals/{proposal.id}/reject", json={})
+    assert response.json()["status"] == "rejected"
+
+
+async def test_the_stream_continues_after_someone_elses_decision(
+    ctx: ToolContext, company: Company, run: Run, sessions: SessionFactory
+) -> None:
+    proposal = await pause_run(ctx, company, run, sessions)
+    events = run_events(sessions, run.id, after=0)
+    seen = []
+    async for event in events:
+        seen.append(event.split("event: ")[1].split("\n")[0])
+        if seen[-1] == "waiting":
+            await reject(ctx.session, proposal.id, "maya", "")
+            await ctx.session.commit()
+            await execute_run(
+                sessions, run.id, ScriptedModel([ModelReply(content="OK.")]), FakeRouter()
+            )
+    assert seen == ["step", "waiting", "step", "step", "done"]

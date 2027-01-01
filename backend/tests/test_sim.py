@@ -21,7 +21,7 @@ from app.sim.clock import SimClock
 from app.sim.leader import step, try_lead
 from app.world.builder import build_world
 from app.world.routing import FakeRouter
-from tests.factories import small_scenario
+from tests.factories import log_in, small_scenario
 
 START = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 SLUG = "test-world"
@@ -70,7 +70,7 @@ def test_app_never_reads_the_wall_clock() -> None:
     wall = re.compile(r"datetime\.(now|utcnow|today)\(|date\.today\(|time\.time\(|func\.now\(")
     app_dir = Path(__file__).parents[1] / "app"
     guilty = [f.name for f in app_dir.rglob("*.py") if wall.search(f.read_text("utf-8"))]
-    assert guilty == []
+    assert guilty == ["auth.py"]  # a login session lasts 12 real hours, not simulated ones
 
 
 # --- tick
@@ -232,6 +232,7 @@ async def test_only_one_leader_and_the_lock_dies_with_its_connection() -> None:
 async def api(client: AsyncClient, db_session: AsyncSession, world: Company) -> AsyncClient:
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_company_slug] = lambda: SLUG
+    await log_in(client)
     return client
 
 

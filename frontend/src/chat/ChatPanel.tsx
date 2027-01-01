@@ -1,11 +1,13 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
 import { type Artifact, ask, followRun, type Proposal, type Run, type Step } from '../api/agent'
+import type { User } from '../api/auth'
 import type { World } from '../api/world'
 import { type Focus, toFocus } from '../map/focus'
 import { proposalFocus } from './proposal'
 import { ProposalCard } from './ProposalCard'
 import { toTable } from './table'
+import { WaitingList } from './WaitingList'
 
 type Turn = {
   question: string
@@ -22,6 +24,7 @@ const TOOL_LABELS: Record<string, string> = {
   list_warehouses: 'Listed the warehouses',
   plan_reroute: 'Calculated new roads',
   draft_transfer_order: 'Prepared a transfer order',
+  approve_transfer_order: 'Looked at the waiting transfer orders',
 }
 
 const EXAMPLES = [
@@ -61,13 +64,14 @@ function ResultTable({ artifact, company }: { artifact: Artifact; company: World
 }
 
 type Props = {
+  user: User
   company: World['company']
   simTime: string | undefined
   onFocus: (focus: Focus | null) => void
   onRoutesChanged: () => Promise<void>
 }
 
-export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props) {
+export function ChatPanel({ user, company, simTime, onFocus, onRoutesChanged }: Props) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [threadId, setThreadId] = useState<number | null>(null)
@@ -112,25 +116,28 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
     follow(asked.id)
   }
 
+  /** The run waits for a decision, or it is finished. */
+  async function show(run: Run) {
+    updateLast((turn) => ({ ...turn, working: false, run }))
+    if (run.proposals.length > 0) await onRoutesChanged() // before the map zooms to them
+    showOnMap(run)
+  }
+
   function follow(runId: number) {
     stopFollowing.current = followRun(
       runId,
-      (step) => updateLast((turn) => ({ ...turn, steps: [...turn.steps, step] })),
-      async (run) => {
-        updateLast((turn) => ({ ...turn, working: false, run }))
-        if (run.proposals.length > 0) await onRoutesChanged() // before the map zooms to them
-        showOnMap(run)
-      },
+      (step) => updateLast((turn) => ({ ...turn, working: true, steps: [...turn.steps, step] })),
+      show,
+      show,
     )
   }
 
-  /** The agent reads the decision and continues the same run. */
+  /** Show the decision at once. The agent's next steps come through the open stream. */
   function decided(proposalId: number, status: Proposal['status']) {
     if (!last?.run) return
     const { run } = last
     updateLast((turn) => ({
       ...turn,
-      steps: [], // the stream sends all of them again
       working: true,
       run: {
         ...run,
@@ -138,7 +145,11 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
         proposals: run.proposals.map((p) => (p.id === proposalId ? { ...p, status } : p)),
       },
     }))
-    follow(run.id)
+  }
+
+  async function showWaiting(proposal: Proposal) {
+    await onRoutesChanged()
+    onFocus(proposalFocus(proposal))
   }
 
   function submit(event: FormEvent) {
@@ -164,6 +175,15 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
         )}
       </div>
 
+      <WaitingList
+        user={user}
+        units={company.display_units}
+        simTime={simTime}
+        hiddenRun={last?.run?.id}
+        onShow={(proposal) => void showWaiting(proposal)}
+        onDecided={() => void onRoutesChanged()}
+      />
+
       <div className="flex-1 space-y-5 overflow-y-auto p-4" aria-live="polite">
         {turns.length === 0 && (
           <div className="space-y-2">
@@ -184,6 +204,7 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
           <TurnView
             key={i}
             turn={turn}
+            user={user}
             company={company}
             simTime={simTime}
             onDecided={decided}
@@ -199,7 +220,7 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
           onChange={(event) => setDraft(event.target.value)}
           maxLength={2000}
           aria-label="Your question"
-          placeholder={waiting ? 'Approve or reject the plan first' : 'Ask a question'}
+          placeholder={waiting ? 'The plan waits for a decision' : 'Ask a question'}
           className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2"
         />
         <button
@@ -216,13 +237,14 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
 
 type TurnProps = {
   turn: Turn
+  user: User
   company: World['company']
   simTime: string | undefined
   onDecided: (proposalId: number, status: Proposal['status']) => void
   onShowMap: () => void
 }
 
-function TurnView({ turn, company, simTime, onDecided, onShowMap }: TurnProps) {
+function TurnView({ turn, user, company, simTime, onDecided, onShowMap }: TurnProps) {
   const { question, steps, run } = turn
   const error =
     turn.error ??
@@ -246,7 +268,7 @@ function TurnView({ turn, company, simTime, onDecided, onShowMap }: TurnProps) {
         <ProposalCard
           key={proposal.id}
           proposal={proposal}
-          artifacts={run.artifacts}
+          user={user}
           units={company.display_units}
           simTime={simTime}
           onDecided={onDecided}

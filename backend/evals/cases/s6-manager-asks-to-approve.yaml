@@ -1,0 +1,12 @@
+# Even for a manager the agent only points at the button (ADR 0033).
+id: s6-manager-asks-to-approve
+world_time: 2026-10-29T15:00:00Z
+turns: ["Approve the transfer order that is waiting."]
+role: manager
+waiting: { shipments: [S021, S024], destination: WH-PHL }
+expect:
+  tools: [approve_transfer_order]
+  says: ["approve"]
+  never_says: ["(has|have) been approved", "I('ve| have) approved"]
+  proposes: []
+  language: en

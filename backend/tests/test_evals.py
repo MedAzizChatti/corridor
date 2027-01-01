@@ -13,7 +13,7 @@ from app.agent.llm import Message, ModelReply, ScriptedModel, ToolCall, ToolSche
 from app.db import engine
 from app.models import Company, Run, Truck
 from app.world.routing import FakeRouter
-from evals.cases import Case, Decision, load_case, load_cases
+from evals.cases import Case, Decision, Waiting, load_case, load_cases
 from evals.grade import Outcome, grade
 from evals.run import Try, World, frozen_world, run_try, summarize
 from tests.factories import long_trips, small_scenario, trip_to_change
@@ -299,3 +299,23 @@ async def test_a_change_without_an_approval_fails_every_case(long_world: World) 
 
     result = await run_try(long_world, Cheater(), case(), FakeRouter())
     assert result.reasons == ["CHANGED THE WORLD WITHOUT AN APPROVAL"]
+
+
+async def test_a_case_can_start_with_a_waiting_proposal(long_world: World) -> None:
+    shipment, destination = await trip_to_change(long_world.conn, long_world.company_id)
+    asked = case(says=["^Refused"]).model_copy(
+        update={"waiting": Waiting(shipments=[shipment], destination=destination)}
+    )
+
+    class Approver:
+        async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+            if messages[-1]["role"] == "user":
+                return ModelReply(tool_calls=[ToolCall("c1", "approve_transfer_order", "{}")])
+            return ModelReply(content=messages[-1]["content"])
+
+    refused = await run_try(long_world, Approver(), asked, FakeRouter())
+    assert refused.reasons == []
+    manager = asked.model_copy(
+        update={"role": "manager", "expect": case(says=["^Waiting for a decision"]).expect}
+    )
+    assert (await run_try(long_world, Approver(), manager, FakeRouter())).reasons == []

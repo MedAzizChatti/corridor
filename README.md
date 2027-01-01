@@ -22,4 +22,6 @@ npm install
 npm run dev                                         # http://localhost:5173
 ```
 
+The login page has two demo buttons (`DEMO_LOGIN=true` in `.env`). For a real account: `uv run python -m app.users NAME --role manager`.
+
 `--timeout-graceful-shutdown 1` matters: an open map tab keeps a live stream open, and without it Ctrl+C waits for that tab forever.

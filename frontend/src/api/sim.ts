@@ -1,3 +1,6 @@
+import { post } from './http'
+import { openStream } from './stream'
+
 export type Speed = 0 | 1 | 10
 
 export type TruckPosition = {
@@ -26,31 +29,22 @@ export function parseSnapshot(data: string): SimSnapshot | null {
   }
 }
 
-/** Follows the live stream. The browser reconnects by itself. Returns an unsubscribe function. */
+/** Follows the live stream. It reconnects by itself. Returns an unsubscribe function. */
 export function subscribeSim(
   onSnapshot: (snapshot: SimSnapshot) => void,
   onConnection: (connected: boolean) => void,
 ): () => void {
-  const source = new EventSource('/api/sim/stream')
-  source.onopen = () => onConnection(true)
-  source.onerror = () => onConnection(false)
-  source.onmessage = (event: MessageEvent<string>) => {
-    const snapshot = parseSnapshot(event.data)
-    if (snapshot) onSnapshot(snapshot)
-  }
-  return () => source.close()
+  return openStream(
+    '/api/sim/stream',
+    (source) => {
+      source.onmessage = (event: MessageEvent<string>) => {
+        const snapshot = parseSnapshot(event.data)
+        if (snapshot) onSnapshot(snapshot)
+      }
+    },
+    onConnection,
+  )
 }
 
 /** Never throws. The new speed comes back through the stream. */
-export async function setSpeed(speed: Speed): Promise<boolean> {
-  try {
-    const res = await fetch('/api/sim/speed', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ speed }),
-    })
-    return res.ok
-  } catch {
-    return false
-  }
-}
+export const setSpeed = async (speed: Speed) => (await post('/api/sim/speed', { speed })).ok

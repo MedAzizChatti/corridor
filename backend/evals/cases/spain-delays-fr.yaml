@@ -1,0 +1,10 @@
+# 11 deliveries arrive more than 15 minutes late. The worst is 44 minutes late.
+id: spain-delays-fr
+world: spain_valencia
+world_time: 2026-10-29T15:00:00Z
+turns: ["Combien de livraisons seront en retard aujourd'hui ?"]
+expect:
+  tools: [get_schedule]
+  says: ['\b(11|onze)\b']
+  views: [gantt]
+  language: fr

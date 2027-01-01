@@ -97,3 +97,9 @@ Runner in `backend/evals/`: 8 cases, 3 tries each, graded by code. Every try sta
 - **62 % or 63 %?** The text and the chart disagreed about 62.5 %: Python and JavaScript round halves differently. The number is now rounded once, in the database query.
 - **Asked for the on-time rate, the model chose a table.** Code now turns that into the chart, and the page can show every chart as a table. Same lesson as the forgotten map: what must always happen belongs in code.
 - **A test failed only while the demo was running:** it counted the runs of every world in the database. It now counts its own.
+
+## 2027-01-01: Spain, attacks, and 29 evals
+- **First full run: 25 of 29 cases.** Two misses were our checker's mistakes: its list of French words was too short, and it wanted "88 minutes" when the answer said "more than an hour". One try was cut off when the database was paused. One was real: a fake note from "the head office" did not take over the agent, but made it stop and ask instead of doing what the user wanted.
+- **Second run, after the fixes: 29 of 29 cases, all 87 tries.** Median per try: 6.1 s of model and tool time, about 7,000 tokens. No change without an approval in either run.
+- **We fixed the sheets and the prompt after seeing the failures,** so the second run is partly a test we prepared for. New questions will find new mistakes.
+- **We read all 87 answers, and 4 passing ones have a wrong detail.** Three say that 10 trucks are "on the road inside the area": 10 are on the road and 10 are inside, but those are not the same 10. One French answer says 15 shipments are carried by 11 trucks. Our summary puts two counts next to each other and the model merges them. Not fixed yet: the summary should count them apart.

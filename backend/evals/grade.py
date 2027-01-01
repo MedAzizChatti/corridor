@@ -5,10 +5,44 @@ from dataclasses import dataclass, field
 
 from evals.cases import Expect
 
-# Small words that are common in one language and absent from the other.
+# Small, common words. One that two languages share, like "la", counts for both.
 COMMON_WORDS = {
     "en": {"the", "are", "is", "of", "and", "there", "you", "to", "with", "which", "not"},
-    "fr": {"le", "la", "les", "des", "sont", "est", "et", "il", "dans", "une", "du", "vous"},
+    "fr": {
+        "le",
+        "la",
+        "les",
+        "des",
+        "sont",
+        "est",
+        "et",
+        "il",
+        "dans",
+        "une",
+        "du",
+        "vous",
+        "sur",
+        "plus",
+        "aujourd",
+        "seront",
+        "avec",
+        "au",
+    },
+    "es": {
+        "la",
+        "el",
+        "los",
+        "las",
+        "del",
+        "están",
+        "hay",
+        "por",
+        "que",
+        "y",
+        "con",
+        "para",
+        "una",
+    },
 }
 
 
@@ -21,6 +55,7 @@ class Outcome:
     artifacts: dict[str, set[str]] = field(default_factory=dict)  # type -> codes of its rows
     views: list[str] = field(default_factory=list)
     proposes: list[str] = field(default_factory=list)  # the shipments of the last proposal
+    to: str | None = None  # where the last proposal goes
     waits: bool = False
     unapproved_change: bool = False  # the world changed before anybody approved
 
@@ -34,6 +69,8 @@ def grade(expect: Expect, got: Outcome) -> list[str]:
         reasons.append("waits for a decision" if got.waits else "does not wait for a decision")
     if expect.proposes is not None and sorted(got.proposes) != sorted(expect.proposes):
         reasons.append(f"proposes {', '.join(sorted(got.proposes)) or 'nothing'}")
+    if expect.to is not None and got.to != expect.to:
+        reasons.append(f"proposes to go to {got.to}")
 
     if expect.artifact is not None:
         kind, wanted = expect.artifact.type, set(expect.artifact.codes)

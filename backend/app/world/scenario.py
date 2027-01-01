@@ -70,6 +70,7 @@ class Scenario(Spec):
     fleet: FleetSpec
     shipments: ShipmentSpec
     hazards: list[HazardSpec] = []
+    order_notes: dict[str, str] = {}  # order code -> what the customer wrote
 
     @model_validator(mode="after")
     def warehouses_are_inside_the_area(self) -> Self:

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { fetchRuns, fetchTrace, type RunSummary, type Trace, type TraceStep } from '../api/traces'
+import { SafeText } from '../chat/SafeText'
 import { duration, prettyArguments, stepTitle } from './trace'
 
 const REFRESH_MS = 2000
@@ -124,7 +125,7 @@ function TraceView({ trace }: { trace: Trace }) {
       {trace.answer && (
         <section>
           <h3 className="mb-1 font-semibold">Answer on the page</h3>
-          <p className="whitespace-pre-wrap">{trace.answer}</p>
+          <SafeText text={trace.answer} />
         </section>
       )}
     </div>

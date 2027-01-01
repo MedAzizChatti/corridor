@@ -3,21 +3,22 @@ from pathlib import Path
 
 import httpx
 import pytest
+from geoalchemy2 import Geography
 from httpx import AsyncClient
 from pydantic import ValidationError
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
 from app.main import app
-from app.models import Hazard, SimState, Warehouse
+from app.models import Company, Hazard, Route, Shipment, SimState, Warehouse
 from app.routers.sim import get_company_slug
 from app.world.builder import build_world
 from app.world.hazards import hazard_area
 from app.world.routing import FakeRouter
 from app.world.scenario import load_scenario
 from app.world.weather import GridPoint, Recording, fetch_recording
-from tests.factories import log_in, small_scenario
+from tests.factories import log_in, point, small_scenario
 
 T0 = datetime(2012, 10, 29, 12, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
@@ -138,3 +139,48 @@ async def test_the_storm_appears_and_ends_at_its_scheduled_time(
     body = (await us_east.get("/api/hazards")).json()
     assert [f["properties"]["code"] for f in body["features"]] == visible
     assert all(f["geometry"]["type"] == "MultiPolygon" for f in body["features"])
+
+
+@pytest.fixture
+async def spain(db_session: AsyncSession) -> Company:
+    scenario = load_scenario(SCENARIOS / "spain_valencia.yaml")
+    return await build_world(
+        db_session, scenario.model_copy(update={"slug": "test-spain"}), FakeRouter()
+    )
+
+
+async def test_dana_covers_valencia_and_requena_and_stays_far_from_the_safe_warehouses(
+    spain: Company, db_session: AsyncSession
+) -> None:
+    # The demo depends on this: trucks are rerouted to a warehouse outside the flood.
+    metres = func.ST_Distance(cast(Hazard.geom, Geography), cast(Warehouse.geom, Geography))
+    rows = await db_session.execute(
+        select(Warehouse.code, metres)
+        .join(Hazard, Hazard.company_id == Warehouse.company_id)
+        .where(Warehouse.company_id == spain.id, Hazard.code == "DANA-RAIN")
+    )
+    distance = {code: m for code, m in rows}
+    assert {code for code, m in distance.items() if m == 0} == {"WH-VLC", "WH-REQ"}
+    assert all(distance[code] > 25_000 for code in ("WH-ABC", "WH-ALC", "WH-ZAZ"))
+
+
+async def test_dana_covers_the_towns_that_flooded(spain: Company, db_session: AsyncSession) -> None:
+    # Chiva and Turis, inland of Valencia: the worst rain of the real event fell around them.
+    towns = [point(-0.72, 39.47), point(-0.71, 39.39)]
+    covered = await db_session.scalar(
+        select(and_(*(func.ST_Intersects(Hazard.geom, town) for town in towns))).where(
+            Hazard.company_id == spain.id, Hazard.code == "DANA-RAIN"
+        )
+    )
+    assert covered is True
+
+
+async def test_dana_blocks_some_trips_but_not_all(spain: Company, db_session: AsyncSession) -> None:
+    crossing = await db_session.scalars(
+        select(func.ST_Intersects(Route.geom, Hazard.geom))
+        .select_from(Shipment)
+        .join(Route, Route.id == Shipment.route_id)
+        .join(Hazard, Hazard.company_id == Shipment.company_id)
+        .where(Shipment.company_id == spain.id, Hazard.code == "DANA-RAIN")
+    )
+    assert set(crossing) == {True, False}

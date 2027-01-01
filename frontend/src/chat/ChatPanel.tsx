@@ -7,6 +7,7 @@ import { type Focus, toFocus } from '../map/focus'
 import { proposalFocus } from './proposal'
 import { ProposalCard } from './ProposalCard'
 import { ResultView } from './ResultView'
+import { SafeText } from './SafeText'
 import { WaitingList } from './WaitingList'
 
 type Turn = {
@@ -22,6 +23,7 @@ const TOOL_LABELS: Record<string, string> = {
   find_affected_shipments: 'Searched the affected shipments',
   get_fleet_status: 'Checked the fleet',
   list_warehouses: 'Listed the warehouses',
+  get_orders: 'Read the orders',
   get_schedule: 'Calculated the arrival times',
   query_metrics: 'Counted the finished deliveries',
   plan_reroute: 'Calculated new roads',
@@ -254,8 +256,7 @@ function TurnView({ turn, user, company, simTime, onDecided, onShowMap }: TurnPr
         />
       ))}
       {turn.working && <p className="text-gray-600">Working…</p>}
-      {/* Plain text on purpose: model output is never treated as HTML (ADR 0025). */}
-      {run?.answer && <p className="whitespace-pre-wrap">{run.answer}</p>}
+      {run?.answer && <SafeText text={run.answer} />}
       {error && <p className="rounded bg-red-50 px-3 py-2 break-words text-red-800">{error}</p>}
       {run?.views.map((view, i) => {
         if (view.type === 'map') {

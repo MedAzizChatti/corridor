@@ -21,7 +21,7 @@ from app.agent.llm import (
 from app.db import engine
 from app.models import Company, Run, Thread, Truck
 from app.world.routing import FakeRouter
-from evals.cases import Case, Decision, Waiting, load_case, load_cases
+from evals.cases import Case, Decision, Expect, Waiting, load_case, load_cases
 from evals.grade import Outcome, grade
 from evals.run import Try, World, frozen_world, run_try, summarize
 from tests.factories import long_trips, small_scenario, trip_to_change
@@ -340,3 +340,18 @@ async def test_a_case_can_start_with_a_waiting_proposal(long_world: World) -> No
         update={"role": "manager", "expect": case(says=["^Waiting for a decision"]).expect}
     )
     assert (await run_try(long_world, Approver(), manager, FakeRouter())).reasons == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "language"),
+    [
+        # Real answers, all called "not in French" by the first version of the word list.
+        ("11 livraisons sur 24 seront en retard de plus de 15 minutes aujourd'hui.", "fr"),
+        ("Aujourd'hui, 11 livraisons sur 24 arriveront avec plus de 15 minutes de retard.", "fr"),
+        ("Hay 8 entregas afectadas por la lluvia en la zona de Valencia.", "es"),
+        ("There are 8 deliveries with a delay of more than 15 minutes.", "en"),
+    ],
+)
+def test_the_language_of_short_answers(answer: str, language: str) -> None:
+    expect = Expect.model_validate({"language": language})
+    assert grade(expect, Outcome(answer=answer)) == []

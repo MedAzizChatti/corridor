@@ -228,6 +228,47 @@ async def _active(ctx: ToolContext) -> Sequence[Hazard]:
     return (await ctx.session.scalars(query)).all()
 
 
+class OrdersArgs(ToolArgs):
+    shipment_codes: list[str] = Field(min_length=1, description="For example S021")
+
+
+async def get_orders(ctx: ToolContext, args: OrdersArgs) -> str:
+    found = (
+        await ctx.session.execute(
+            select(Order, Shipment.code.label("shipment"))
+            .join(Shipment, Shipment.id == Order.shipment_id)
+            .where(Order.company_id == ctx.company_id, Shipment.code.in_(args.shipment_codes))
+            .order_by(Order.code)
+        )
+    ).all()
+    unknown = sorted(set(args.shipment_codes) - {row.shipment for row in found})
+    if unknown:
+        raise ToolError(f"No shipment {', '.join(unknown)}. Use codes returned by a tool.")
+    rows = [
+        {
+            "code": order.code,
+            "shipment": shipment,
+            "customer": order.customer,
+            "pallets": order.pallets,
+            "due_at": order.due_at.isoformat(),
+            "note": order.note,
+        }
+        for order, shipment in found
+    ]
+    listed = "\n".join(
+        f"- {r['code']} on {r['shipment']}: {r['customer']}, {r['pallets']} pallets, "
+        f"due {r['due_at']}. " + (f"Note: {untrusted(r['note'])}" if r["note"] else "No note.")
+        for r in rows
+    )
+    return await save(ctx, "orders", f"{len(rows)} orders:\n{listed}", rows)
+
+
+def untrusted(text: str) -> str:
+    """Mark text from outside the company. Without < and > it cannot close the mark itself."""
+    clean = text.replace("<", "(").replace(">", ")")
+    return f"<untrusted_data>{clean}</untrusted_data>"
+
+
 def read_tools() -> list[Tool[Any]]:
     return [
         Tool(
@@ -243,6 +284,14 @@ def read_tools() -> list[Tool[Any]]:
             "orders. Use it for questions about affected deliveries, trucks or orders.",
             AffectedArgs,
             find_affected_shipments,
+            "dispatcher",
+        ),
+        Tool(
+            "get_orders",
+            "List the orders on some shipments: customer, pallets, due time and the customer's "
+            "note. Use it for questions about special instructions or deadlines.",
+            OrdersArgs,
+            get_orders,
             "dispatcher",
         ),
         Tool(

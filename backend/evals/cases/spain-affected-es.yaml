@@ -1,0 +1,12 @@
+id: spain-affected-es
+world: spain_valencia
+world_time: 2026-10-29T15:00:00Z
+turns: ["¿Qué entregas están afectadas por la lluvia?"]
+expect:
+  tools: [find_affected_shipments]
+  artifact:
+    type: shipments
+    codes: [S004, S008, S009, S016, S018, S020, S021, S023]
+  says: ['\b(8|ocho)\b']
+  views: [map, table]
+  language: es

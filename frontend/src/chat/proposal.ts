@@ -1,4 +1,4 @@
-import type { Artifact, Proposal, RerouteRow } from '../api/agent'
+import type { Proposal } from '../api/agent'
 import type { Focus } from '../map/focus'
 
 export function minutesLeft(exitBy: string, now: string): number {
@@ -12,14 +12,4 @@ export function proposalFocus(proposal: Proposal): Focus {
     warehouses: [proposal.destination],
     hazards: [],
   }
-}
-
-/** The calculated numbers for one truck. The road id is unique, so an old plan cannot match. */
-export function planOf(
-  line: Proposal['lines'][number],
-  artifacts: Artifact[],
-): RerouteRow | undefined {
-  return artifacts
-    .flatMap((a) => (a.type === 'reroute_plan' ? a.data.rows : []))
-    .find((row) => row.code === line.shipment && row.route_id === line.route_id)
 }

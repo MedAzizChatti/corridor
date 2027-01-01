@@ -99,6 +99,18 @@ export function toTable(artifact: Artifact, company: Company): Table {
           delay(r.delay_min),
         ]),
       }
+    case 'orders':
+      return {
+        headers: ['Order', 'Shipment', 'Customer', 'Pallets', 'Due', 'Customer note'],
+        rows: artifact.data.rows.map((r) => [
+          r.code,
+          r.shipment,
+          r.customer,
+          String(r.pallets),
+          time(r.due_at),
+          r.note ?? '',
+        ]),
+      }
     case 'metrics': {
       const { metric, group_by, rows } = artifact.data
       return {

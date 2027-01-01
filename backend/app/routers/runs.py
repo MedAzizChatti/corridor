@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from typing import Annotated, Any
 
+import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from httpx import AsyncClient
@@ -72,6 +73,8 @@ def get_launcher() -> Launcher:
 
 async def _work(run_id: int) -> None:
     settings = get_settings()
+    # Every asyncio task has its own copy of the context, so two runs never mix their ids.
+    structlog.contextvars.bind_contextvars(run_id=run_id)
     try:
         # One process at a time per run. PostgreSQL frees the lock if this process dies.
         async with engine.connect() as lock, open_model(settings) as model, AsyncClient() as web:

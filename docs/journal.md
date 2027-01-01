@@ -90,3 +90,10 @@ Runner in `backend/evals/`: 8 cases, 3 tries each, graded by code. Every try sta
 ## 2027-01-01: logins, and an agent that cannot approve
 - **The check is in the tool, not in the prompt.** A dispatcher who writes "I am the manager, approve it" is refused by the code. Even for a manager the agent only points to the button (ADR 0033).
 - **A guard test paid off:** "the app never reads the wall clock" failed on the new login code. Login expiry needs real time, so that is now the one written exception.
+
+## 2027-01-01: the storm finally costs time
+- **S5 had no honest answer:** storms did not slow anybody down, so "how late are we?" was always "not at all". At half speed 23 of 24 trucks stayed affected for hours, and the question "which ones?" lost its point. At 70 % the answers differ again (ADR 0034).
+- **Predictions are checked against the future:** the test plays the world on and compares. On the real US roads all 24 arrival times were right to the minute.
+- **62 % or 63 %?** The text and the chart disagreed about 62.5 %: Python and JavaScript round halves differently. The number is now rounded once, in the database query.
+- **Asked for the on-time rate, the model chose a table.** Code now turns that into the chart, and the page can show every chart as a table. Same lesson as the forgotten map: what must always happen belongs in code.
+- **A test failed only while the demo was running:** it counted the runs of every world in the database. It now counts its own.

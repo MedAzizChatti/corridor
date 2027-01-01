@@ -129,6 +129,18 @@ class Order(Base):
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class PastDelivery(Base):
+    """A finished delivery of an earlier day, kept only for the on-time numbers."""
+
+    __tablename__ = "past_deliveries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = company_fk()
+    warehouse_id: Mapped[int] = mapped_column(ForeignKey("warehouses.id"))
+    planned_arrival_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class SimState(Base):
     """The simulator's clock, saved so that a restart continues where it stopped."""
 

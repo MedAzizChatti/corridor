@@ -1,0 +1,11 @@
+# The history is generated from the seed, so the numbers never change.
+id: s4-on-time-by-warehouse
+world_time: 2026-10-29T15:00:00Z
+turns: ["Show the on-time rate by warehouse this week."]
+expect:
+  tools: [query_metrics]
+  artifact:
+    type: metrics
+    codes: [WH-BOS, WH-HFD, WH-NWK, WH-PHL, WH-BAL, WH-RIC]
+  views: [chart]
+  language: en

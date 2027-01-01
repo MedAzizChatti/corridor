@@ -1,17 +1,21 @@
 import json
+from collections.abc import Callable
 
 import httpx2 as httpx  # the HTTP library inside the OpenAI SDK
 import pytest
 from openai import APIStatusError, AsyncOpenAI, BadRequestError
 
 from app.agent.llm import (
-    FallbackModel,
+    FailedAttempt,
     InvalidToolCall,
     Message,
     ModelReply,
+    ModelUnavailable,
     OpenAIModel,
+    ReliableModel,
     ScriptedModel,
     ToolCall,
+    make_client,
 )
 
 USER: Message = {"role": "user", "content": "hi"}
@@ -91,46 +95,103 @@ async def test_a_refused_tool_call_is_the_models_mistake_other_400s_are_ours(
         await OpenAIModel(client, "m").complete([USER], [TOOL])
 
 
-def failing(status: int) -> OpenAIModel:
-    transport = httpx.MockTransport(lambda _: httpx.Response(status, json={"error": {}}))
-    client = AsyncOpenAI(
-        base_url="https://llm.test/v1",
-        api_key="test",
-        http_client=httpx.AsyncClient(transport=transport),
-        max_retries=0,
+def failing(status: int, headers: dict[str, str] | None = None) -> OpenAIModel:
+    return answering(lambda _: httpx.Response(status, headers=headers, json={"error": {}}))
+
+
+def answering(handler: Callable[[httpx.Request], httpx.Response]) -> OpenAIModel:
+    client = make_client("https://llm.test/v1", "test").with_options(
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
     )
     return OpenAIModel(client, "main")
 
 
-@pytest.mark.parametrize("status", [402, 429, 503])
-async def test_the_backup_answers_when_the_main_provider_cannot(status: int) -> None:
+class Watch:
+    """Remembers the pauses and the reports. Nothing really waits."""
+
+    def __init__(self) -> None:
+        self.pauses: list[float] = []
+        self.failed: list[FailedAttempt] = []
+
+    async def sleep(self, seconds: float) -> None:
+        self.pauses.append(seconds)
+
+    async def report(self, failed: FailedAttempt) -> None:
+        self.failed.append(failed)
+
+
+@pytest.fixture
+def watch() -> Watch:
+    return Watch()
+
+
+async def test_a_busy_provider_is_asked_again_after_growing_pauses(watch: Watch) -> None:
+    replies = iter([429, 503, 500])
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        status = next(replies, None)
+        if status is not None:
+            return httpx.Response(status, json={"error": {"message": "user_secret123"}})
+        message = {"role": "assistant", "content": "hi"}
+        choice = {"index": 0, "finish_reason": "stop", "message": message}
+        body = {"id": "x", "object": "chat.completion", "created": 0, "model": "m"}
+        return httpx.Response(200, json={**body, "choices": [choice]})
+
+    backup = ScriptedModel([])
+    model = ReliableModel([answering(handler), backup], watch.sleep)
+    reply = await model.complete([USER], [], watch.report)
+
+    assert reply.content == "hi"
+    assert backup.calls == []
+    assert [int(pause) for pause in watch.pauses] == [1, 2, 4]  # plus a random part below 1
+    # Never the provider's own text: it can contain our account id.
+    assert [f.reason for f in watch.failed] == ["HTTP 429", "HTTP 503", "HTTP 500"]
+    assert [f.wait_s for f in watch.failed] == watch.pauses
+
+
+async def test_retry_after_is_respected(watch: Watch) -> None:
+    backup = ScriptedModel([ModelReply(content="hi")])
+    model = ReliableModel([failing(429, {"retry-after": "9"}), backup], watch.sleep)
+    await model.complete([USER], [], watch.report)
+    assert [int(pause) for pause in watch.pauses] == [9, 9, 9]
+
+
+@pytest.mark.parametrize(("status", "headers"), [(402, {}), (429, {"retry-after": "3600"})])
+async def test_the_backup_answers_at_once_when_waiting_is_useless(
+    status: int, headers: dict[str, str], watch: Watch
+) -> None:
     backup = ScriptedModel([ModelReply(content="hi", model="backup")])
-    reply = await FallbackModel(failing(status), backup).complete([USER], [TOOL])
+    model = ReliableModel([failing(status, headers), backup], watch.sleep)
+    reply = await model.complete([USER], [TOOL], watch.report)
     assert (reply.content, reply.model) == ("hi", "backup")
-    assert backup.calls == [[USER]]
+    assert (watch.pauses, len(watch.failed)) == ([], 1)
+
+
+async def test_the_backup_answers_after_four_attempts(watch: Watch) -> None:
+    # OpenRouter can answer 200 with only an error inside.
+    empty = answering(lambda _: httpx.Response(200, json={"error": {"code": 502}}))
+    backup = ScriptedModel([ModelReply(content="hi")])
+    reply = await ReliableModel([empty, backup], watch.sleep).complete([USER], [], watch.report)
+    assert reply.content == "hi"
+    assert [f.reason for f in watch.failed] == ["empty answer"] * 4
+    assert watch.failed[-1].wait_s is None
+
+
+async def test_a_timeout_is_temporary_and_everything_down_is_said_clearly(watch: Watch) -> None:
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(ModelUnavailable, match="ask again later"):
+        await ReliableModel([answering(slow)], watch.sleep).complete([USER], [], watch.report)
+    assert [f.reason for f in watch.failed] == ["no answer in time"] * 4
 
 
 @pytest.mark.parametrize("status", [400, 401])
-async def test_our_own_mistakes_are_not_hidden_by_the_backup(status: int) -> None:
+async def test_our_own_mistakes_are_not_tried_again(status: int, watch: Watch) -> None:
     backup = ScriptedModel([ModelReply(content="hi")])
     with pytest.raises(APIStatusError):
-        await FallbackModel(failing(status), backup).complete([USER], [TOOL])
-    assert backup.calls == []
-
-
-async def test_a_reply_without_choices_goes_to_the_backup() -> None:
-    # OpenRouter can answer 200 with only an error inside.
-    transport = httpx.MockTransport(
-        lambda _: httpx.Response(200, json={"error": {"code": 502, "message": "upstream"}})
-    )
-    client = AsyncOpenAI(
-        base_url="https://llm.test/v1",
-        api_key="test",
-        http_client=httpx.AsyncClient(transport=transport),
-    )
-    backup = ScriptedModel([ModelReply(content="hi")])
-    reply = await FallbackModel(OpenAIModel(client, "main"), backup).complete([USER], [])
-    assert reply.content == "hi"
+        await ReliableModel([failing(status), backup], watch.sleep).complete([USER], [TOOL])
+    assert (backup.calls, watch.pauses) == ([], [])
 
 
 async def test_scripted_model_plays_replies_then_fails_loudly() -> None:

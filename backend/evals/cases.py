@@ -40,7 +40,7 @@ class Expect(Spec):
     artifact: ExpectedArtifact | None = None
     proposes: list[str] | None = None  # the shipments of the last proposal; [] = no proposal
     waits: bool = False  # the run must end waiting for a person, so there is no answer yet
-    views: list[Literal["map", "table"]] = []
+    views: list[Literal["map", "table", "chart", "gantt"]] = []
     says: list[re.Pattern[str]] = []  # every pattern must be found in the message
     never_says: list[re.Pattern[str]] = []
     language: Literal["en", "fr"] | None = None

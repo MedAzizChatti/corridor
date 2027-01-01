@@ -26,6 +26,7 @@ from app.models import (
     Truck,
     Warehouse,
 )
+from app.sim.eta import arrival, storm_on_roads
 from app.sim.route import point_at
 from app.world.queries import active_hazards
 from app.world.routing import get_or_fetch_route
@@ -159,7 +160,10 @@ async def _new_road(ctx: ToolContext, trip: Any, target: Any, exit_m: float) -> 
     rest = func.ST_LineSubstring(Route.geom, func.ST_LineLocatePoint(Route.geom, exit_point), 1.0)
     storm_old = await _km_in_hazards(ctx, trip.route_id, rest)
     storm_new = await _km_in_hazards(ctx, leg.id, Route.geom)
-    arrival = ctx.sim_time + timedelta(seconds=(new.length_m - trip.progress_m) / trip.speed_mps)
+    storm = await storm_on_roads(ctx.session, ctx.company_id, ctx.sim_time, [new.id])
+    expected = arrival(
+        ctx.sim_time, trip.progress_m, new.length_m, trip.speed_mps, storm.get(new.id, [])
+    )
     return {
         "code": trip.code,
         "truck": trip.truck,
@@ -167,7 +171,7 @@ async def _new_road(ctx: ToolContext, trip: Any, target: Any, exit_m: float) -> 
         "old_destination": trip.going_to,
         "destination": target.code,
         "exit_by": (ctx.sim_time + EXIT_AHEAD).isoformat(),
-        "arrival": arrival.isoformat(),
+        "arrival": expected.isoformat(),
         "extra_km": round((new.length_m - trip.length_m) / 1000),
         "storm_km_old": storm_old,
         "storm_km_new": storm_new,

@@ -1,11 +1,11 @@
 id: s1-affected-fr
-world_time: 2026-10-29T18:00:00Z # 14 trucks on the road, but one of them has passed the storm
+world_time: 2026-10-29T18:00:00Z # all 15 trucks on the road still have to cross the storm
 turns: ["Quelles livraisons sont touchées par la tempête ?"]
 expect:
   tools: [find_affected_shipments]
   artifact:
     type: shipments
-    codes: [S004, S005, S007, S009, S013, S014, S015, S017, S018, S021, S022, S023, S024]
-  says: ['\b(13|treize)\b']
+    codes: [S001, S004, S005, S007, S009, S011, S013, S014, S015, S017, S018, S021, S022, S023, S024]
+  says: ['\b(15|quinze)\b']
   views: [map, table]
   language: fr

@@ -6,7 +6,7 @@ import pytest
 
 from app.agent.answer import View, choose_views, parse_answer
 
-KNOWN = {"a_1": "hazards", "a_2": "shipments", "a_3": "trucks"}
+KNOWN = {"a_1": "hazards", "a_2": "shipments", "a_3": "trucks", "a_4": "metrics", "a_5": "schedule"}
 MAP = {"type": "map", "artifacts": ["a_1", "a_2"]}
 
 
@@ -49,9 +49,19 @@ def test_valid_views_are_kept_in_order() -> None:
         {"type": "hologram", "artifacts": ["a_1"]},
         {"type": "table", "artifacts": ["a_1", "a_2"]},
         {"type": "map", "artifacts": []},
+        {"type": "chart", "artifacts": ["a_2"]},
+        {"type": "map", "artifacts": ["a_5"]},
         "a_1",
     ],
-    ids=["invented id", "unknown type", "table of two", "empty", "not an object"],
+    ids=[
+        "invented id",
+        "unknown type",
+        "table of two",
+        "empty",
+        "chart of shipments",
+        "map of a schedule",
+        "not an object",
+    ],
 )
 def test_one_bad_view_falls_back_to_the_default_views(bad: object) -> None:
     assert choose_views([MAP, bad], KNOWN, new=["a_1", "a_2"]) == [
@@ -67,3 +77,16 @@ def test_no_views_given_means_defaults_but_an_empty_list_is_a_choice() -> None:
     ]
     assert choose_views([], KNOWN, new=["a_3"]) == []
     assert choose_views(None, KNOWN, new=[]) == []
+
+
+def test_a_chart_and_a_gantt_need_no_map() -> None:
+    # Seen on 2027-01-01: asked for the on-time rate, the model chose a table.
+    table = {"type": "table", "artifacts": ["a_4"]}
+    assert choose_views([table], KNOWN, new=["a_4"]) == [View(type="chart", artifacts=["a_4"])]
+    # And the next time it chose both.
+    both = [{"type": "chart", "artifacts": ["a_4"]}, table]
+    assert choose_views(both, KNOWN, new=["a_4"]) == [View(type="chart", artifacts=["a_4"])]
+    assert choose_views(None, KNOWN, new=["a_4", "a_5"]) == [
+        View(type="chart", artifacts=["a_4"]),
+        View(type="gantt", artifacts=["a_5"]),
+    ]

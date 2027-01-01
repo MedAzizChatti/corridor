@@ -13,11 +13,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Artifact, Run
 
-TABLE_BY_DEFAULT = {"shipments", "trucks", "warehouses", "reroute_plan"}
+# Which artifact types each view can show (ADR 0009).
+PLACES = {"hazards", "shipments", "trucks", "warehouses", "reroute_plan"}
+POSSIBLE = {
+    "map": PLACES,
+    "table": PLACES | {"schedule", "metrics"},
+    "chart": {"metrics"},
+    "gantt": {"schedule"},
+}
+# The view of a result when the model chooses nothing valid. Hazards are only on the map.
+DEFAULT_VIEW: dict[str, Literal["table", "chart", "gantt"]] = {
+    "shipments": "table",
+    "trucks": "table",
+    "warehouses": "table",
+    "reroute_plan": "table",
+    "metrics": "chart",
+    "schedule": "gantt",
+}
 
 
 class View(BaseModel):
-    type: Literal["map", "table"]
+    type: Literal["map", "table", "chart", "gantt"]
     artifacts: list[str] = Field(min_length=1)
 
 
@@ -53,26 +69,46 @@ def choose_views(wanted: list[Any] | None, known: dict[str, str], new: list[str]
         except ValidationError:
             views = None
         if views is not None and all(_is_possible(view, known) for view in views):
-            return _with_map(views)
+            pictures = [_as_picture(view, known) for view in views]
+            once = [view for i, view in enumerate(pictures) if view not in pictures[:i]]
+            return _with_map(once, known)
     if not new:
         return []
-    tables = [ref for ref in new if known[ref] in TABLE_BY_DEFAULT]
+    places = [ref for ref in new if known[ref] in PLACES]
     return [
-        View(type="map", artifacts=new),
-        *(View(type="table", artifacts=[ref]) for ref in tables),
+        *([View(type="map", artifacts=places)] if places else []),
+        *(
+            View(type=DEFAULT_VIEW[known[ref]], artifacts=[ref])
+            for ref in new
+            if known[ref] in DEFAULT_VIEW
+        ),
     ]
 
 
-def _with_map(views: list[View]) -> list[View]:
-    """The model often forgets the map. Every table has places, so show them too."""
+def _as_picture(view: View, known: dict[str, str]) -> View:
+    """The model often asks for a table of numbers. The page can turn every picture into one."""
+    best = DEFAULT_VIEW.get(known[view.artifacts[0]])
+    if view.type == "table" and best is not None and best != "table":
+        return View(type=best, artifacts=view.artifacts)
+    return view
+
+
+def _with_map(views: list[View], known: dict[str, str]) -> list[View]:
+    """The model often forgets the map. When a table has places, show them too."""
     on_map = {ref for view in views if view.type == "map" for ref in view.artifacts}
-    missing = [ref for v in views if v.type == "table" for ref in v.artifacts if ref not in on_map]
+    missing = [
+        ref
+        for view in views
+        if view.type == "table"
+        for ref in view.artifacts
+        if known[ref] in PLACES and ref not in on_map
+    ]
     return [View(type="map", artifacts=missing), *views] if missing else views
 
 
 def _is_possible(view: View, known: dict[str, str]) -> bool:
-    one_table = view.type != "table" or len(view.artifacts) == 1
-    return one_table and all(ref in known for ref in view.artifacts)
+    enough = view.type == "map" or len(view.artifacts) == 1
+    return enough and all(known.get(ref) in POSSIBLE[view.type] for ref in view.artifacts)
 
 
 async def present(session: AsyncSession, run_id: int, text: str) -> Answer:

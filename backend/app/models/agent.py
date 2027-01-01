@@ -51,7 +51,7 @@ class RunStep(Base):
     __tablename__ = "run_steps"
     __table_args__ = (
         UniqueConstraint("run_id", "seq"),
-        CheckConstraint("kind IN ('model', 'tool', 'approval', 'error')", name="kind"),
+        CheckConstraint("kind IN ('model', 'tool', 'approval', 'error', 'retry')", name="kind"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

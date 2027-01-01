@@ -15,6 +15,7 @@ dependencies = [
     "pyyaml>=6.0.4",
     "shapely>=2.2.0",
     "sqlalchemy[asyncio]>=2.0.30",
+    "structlog>=26.1.0",
     "uvicorn[standard]>=0.54.0",
 ]
 

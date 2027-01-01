@@ -1,14 +1,28 @@
 """The loop with a scripted model and a real database. No network."""
 
+import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+import httpx2 as httpx
 import pytest
+from openai import AuthenticationError
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.harness import run_agent
-from app.agent.llm import InvalidToolCall, Message, ModelReply, ScriptedModel, ToolCall
+from app.agent.llm import (
+    FailedAttempt,
+    InvalidToolCall,
+    Message,
+    ModelReply,
+    ModelUnavailable,
+    Report,
+    ScriptedModel,
+    ToolCall,
+    ToolSchema,
+    ignore,
+)
 from app.agent.registry import Tool, ToolArgs, ToolContext, ToolRegistry
 from app.models import Run, RunStep, Thread
 from app.world.routing import FakeRouter
@@ -226,3 +240,54 @@ async def test_saved_steps_rebuild_the_conversation(ctx: ToolContext, run: Run) 
     saved = [step.message for step in await steps_of(ctx.session, run)]
     assert START + saved[:-1] == model.calls[-1]  # the last saved step is the answer itself
     assert start == START  # the caller's list was not changed
+
+
+class BusyModel(ScriptedModel):
+    """Its provider is busy once before every answer."""
+
+    async def complete(
+        self, messages: list[Message], tools: list[ToolSchema], report: Report = ignore
+    ) -> ModelReply:
+        await report(FailedAttempt("busy-model", "HTTP 429", 120, 2.4))
+        return await super().complete(messages, tools)
+
+
+async def test_a_retry_is_in_the_trace_but_not_in_the_conversation(
+    ctx: ToolContext, run: Run
+) -> None:
+    model = BusyModel([ask(count("a")), ModelReply(content="Three.")])
+    await run_agent(run, model, REGISTRY, START, ctx, max_steps=2)  # retries are not steps
+
+    assert run.status == "completed"
+    steps = await steps_of(ctx.session, run)
+    assert [s.kind for s in steps] == ["retry", "model", "tool", "retry", "model"]
+    assert (steps[0].model, steps[0].error) == ("busy-model", "HTTP 429, waited 2 s")
+    assert [m["role"] for m in model.calls[1]] == ["system", "user", "assistant", "tool"]
+
+
+class SlowModel(ScriptedModel):
+    async def complete(
+        self, messages: list[Message], tools: list[ToolSchema], report: Report = ignore
+    ) -> ModelReply:
+        await asyncio.sleep(60)
+        raise AssertionError("never reached")
+
+
+async def test_a_run_has_a_deadline(ctx: ToolContext, run: Run) -> None:
+    await run_agent(run, SlowModel([]), REGISTRY, START, ctx, deadline_s=0.05)
+    assert run.status == "failed"
+    assert run.error is not None and run.error.startswith("No answer after")
+
+
+async def test_the_user_never_sees_the_providers_own_error_text(ctx: ToolContext, run: Run) -> None:
+    response = httpx.Response(401, request=httpx.Request("POST", "https://llm.test"))
+    refused = AuthenticationError("bad key sk-123 of org_abc", response=response, body=None)
+    await run_agent(run, ScriptedModel([refused]), REGISTRY, START, ctx)
+    assert run.error == "The language model refused the request (HTTP 401)."
+
+
+async def test_when_every_model_is_down_the_message_is_for_people(
+    ctx: ToolContext, run: Run
+) -> None:
+    await run_agent(run, ScriptedModel([ModelUnavailable("Ask later.")]), REGISTRY, START, ctx)
+    assert (run.status, run.error) == ("failed", "Ask later.")

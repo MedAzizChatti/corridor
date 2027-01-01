@@ -52,12 +52,29 @@ export type RerouteRow = {
   route_id: number
 }
 
-type Saved<T extends string, Row> = {
+export type ScheduleRow = {
+  code: string
+  truck: string
+  status: 'planned' | 'in_transit' | 'delivered'
+  origin: string
+  destination: string
+  diverted: boolean
+  planned_departure: string
+  departure: string
+  planned_arrival: string
+  expected_arrival: string
+  delay_min: number
+  late: boolean
+}
+export type Metric = 'on_time_rate' | 'average_delay' | 'deliveries'
+export type MetricRow = { code: string; value: number; deliveries: number }
+
+type Saved<T extends string, Row, More = unknown> = {
   id: string
   type: T
   summary: string
   sim_time: string
-  data: { rows: Row[] }
+  data: { rows: Row[] } & More
 }
 export type Artifact =
   | Saved<'shipments', ShipmentRow>
@@ -65,8 +82,10 @@ export type Artifact =
   | Saved<'warehouses', WarehouseRow>
   | Saved<'hazards', HazardRow>
   | Saved<'reroute_plan', RerouteRow>
+  | Saved<'schedule', ScheduleRow>
+  | Saved<'metrics', MetricRow, { metric: Metric; group_by: 'warehouse' | 'day' }>
 
-export type View = { type: 'map' | 'table'; artifacts: string[] }
+export type View = { type: 'map' | 'table' | 'chart' | 'gantt'; artifacts: string[] }
 
 export type Proposal = {
   id: number

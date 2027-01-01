@@ -10,13 +10,14 @@ from app.agent.context import MAX_TURNS, ArtifactRef, Turn, WorldHeader, build_m
 from app.agent.harness import run_agent
 from app.agent.llm import Message, Model
 from app.agent.registry import ToolContext, ToolRegistry
+from app.agent.reports import report_tools
 from app.agent.reroute import reroute_tools
 from app.agent.tools import read_tools
 from app.auth import Actor
 from app.models import Artifact, Company, Run, SimState, Thread, User
 from app.world.routing import Router
 
-REGISTRY = ToolRegistry([*read_tools(), *reroute_tools()])
+REGISTRY = ToolRegistry([*read_tools(), *report_tools(), *reroute_tools()])
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 

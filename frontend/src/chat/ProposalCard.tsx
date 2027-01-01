@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
-import { type Artifact, decide, type Proposal } from '../api/agent'
+import { decide, type Proposal } from '../api/agent'
+import type { User } from '../api/auth'
 import type { World } from '../api/world'
-import { minutesLeft, planOf } from './proposal'
+import { minutesLeft } from './proposal'
 import { distance } from './table'
 
 const RESULT: Record<Exclude<Proposal['status'], 'pending'>, { label: string; style: string }> = {
@@ -12,24 +13,28 @@ const RESULT: Record<Exclude<Proposal['status'], 'pending'>, { label: string; st
   expired: { label: 'Expired', style: 'bg-amber-100 text-amber-900' },
 }
 
-const BUTTON = 'min-h-11 rounded px-4 py-2 font-medium disabled:cursor-wait disabled:opacity-60'
+const BUTTON =
+  'min-h-11 cursor-pointer rounded px-4 py-2 font-medium transition-colors disabled:cursor-wait disabled:opacity-60'
 
 type Props = {
   proposal: Proposal
-  artifacts: Artifact[]
+  user: User
   units: World['company']['display_units']
   simTime: string | undefined
   onDecided: (proposalId: number, status: Proposal['status']) => void
+  onShow?: () => void
 }
 
 /** The card is the confirmation step: it says what will happen, then asks. */
-export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }: Props) {
+export function ProposalCard({ proposal, user, units, simTime, onDecided, onShow }: Props) {
   const [sending, setSending] = useState<'approve' | 'reject' | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const { lines, destination, pallets, status } = proposal
+  const isMine = proposal.asked_by === user.username
+  const canApprove = user.role === 'manager'
   const trucks = `${lines.length} ${lines.length === 1 ? 'truck' : 'trucks'}`
 
   async function send(action: 'approve' | 'reject') {
@@ -51,7 +56,10 @@ export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }:
           <h3 className="font-semibold">
             Send {trucks} to {destination}
           </h3>
-          <p className="text-gray-600">{pallets} pallets to unload there</p>
+          <p className="text-gray-600">
+            {pallets} pallets to unload there
+            {!isMine && proposal.asked_by && `, asked by ${proposal.asked_by}`}
+          </p>
         </div>
         {status !== 'pending' && (
           <span
@@ -65,7 +73,7 @@ export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }:
 
       <ul className="max-h-48 divide-y divide-gray-200 overflow-y-auto text-xs" tabIndex={0}>
         {lines.map((line) => {
-          const plan = planOf(line, artifacts)
+          const { storm_km_old: before, storm_km_new: after } = line
           return (
             <li key={line.shipment} className="space-y-0.5 py-1.5">
               <div className="flex justify-between gap-3">
@@ -77,13 +85,12 @@ export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }:
                 </span>
                 <span className="tabular-nums">{line.pallets} pallets</span>
               </div>
-              {plan && (
+              {before !== null && after !== null && (
                 <p
-                  className={`tabular-nums ${plan.storm_km_new > plan.storm_km_old ? 'font-medium text-amber-900' : 'text-gray-600'}`}
+                  className={`tabular-nums ${after > before ? 'font-medium text-amber-900' : 'text-gray-600'}`}
                 >
-                  Road in the storm: {distance(plan.storm_km_old, units)} →{' '}
-                  {distance(plan.storm_km_new, units)}
-                  {plan.storm_km_new > plan.storm_km_old && ' (more than now)'}
+                  Road in the storm: {distance(before, units)} → {distance(after, units)}
+                  {after > before && ' (more than now)'}
                 </p>
               )}
             </li>
@@ -101,6 +108,7 @@ export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }:
       {status === 'pending' && (
         <>
           <Deadline proposal={proposal} simTime={simTime} />
+          {!canApprove && <p className="font-medium">A manager must approve this.</p>}
           {rejecting && (
             <label className="block space-y-1">
               <span>Why? The assistant will read this. (optional)</span>
@@ -122,7 +130,11 @@ export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }:
                   onClick={() => void send('reject')}
                   className={`${BUTTON} bg-gray-900 text-white hover:bg-gray-700`}
                 >
-                  {sending === 'reject' ? 'Rejecting…' : 'Reject the plan'}
+                  {sending === 'reject'
+                    ? 'Sending…'
+                    : canApprove
+                      ? 'Reject the plan'
+                      : 'Withdraw the plan'}
                 </button>
                 <button
                   type="button"
@@ -135,22 +147,35 @@ export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }:
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  disabled={sending !== null}
-                  onClick={() => void send('approve')}
-                  className={`${BUTTON} bg-green-700 text-white hover:bg-green-800`}
-                >
-                  {sending === 'approve' ? 'Approving…' : `Approve and turn ${trucks}`}
-                </button>
-                <button
-                  type="button"
-                  disabled={sending !== null}
-                  onClick={() => setRejecting(true)}
-                  className={`${BUTTON} border border-gray-300 hover:bg-gray-100`}
-                >
-                  Reject
-                </button>
+                {canApprove && (
+                  <button
+                    type="button"
+                    disabled={sending !== null}
+                    onClick={() => void send('approve')}
+                    className={`${BUTTON} bg-green-700 text-white hover:bg-green-800`}
+                  >
+                    {sending === 'approve' ? 'Approving…' : `Approve and turn ${trucks}`}
+                  </button>
+                )}
+                {(canApprove || isMine) && (
+                  <button
+                    type="button"
+                    disabled={sending !== null}
+                    onClick={() => setRejecting(true)}
+                    className={`${BUTTON} border border-gray-300 hover:bg-gray-100`}
+                  >
+                    {canApprove ? 'Reject' : 'Withdraw'}
+                  </button>
+                )}
+                {onShow && (
+                  <button
+                    type="button"
+                    onClick={onShow}
+                    className={`${BUTTON} border border-gray-300 hover:bg-gray-100`}
+                  >
+                    Show on map
+                  </button>
+                )}
               </>
             )}
           </div>

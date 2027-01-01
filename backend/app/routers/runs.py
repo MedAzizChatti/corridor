@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from httpx import AsyncClient
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -31,8 +31,10 @@ from app.models import (
     Thread,
     TransferOrder,
     Truck,
+    User,
     Warehouse,
 )
+from app.routers.auth import CurrentUser
 from app.routers.sim import KEEPALIVE_S, POLL_S, Db, Slug
 from app.settings import get_settings
 from app.world.routing import OsrmRouter
@@ -42,6 +44,7 @@ router = APIRouter(prefix="/runs")
 
 Launcher = Callable[[int], None]
 
+WAITING_POLL_S = 1.0  # a person needs seconds or minutes, not milliseconds
 RUN_LOCK = 21_0024  # the first half of the lock key; the run id is the second
 
 # asyncio keeps only weak references to tasks: without this set, a run could be
@@ -124,10 +127,14 @@ class ProposalLineOut(BaseModel):
     old_destination: str
     route_id: int
     passed_exit: bool
+    storm_km_old: int | None
+    storm_km_new: int | None
 
 
 class ProposalOut(BaseModel):
     id: int
+    run_id: int
+    asked_by: str | None
     status: str
     destination: str
     pallets: int
@@ -151,7 +158,11 @@ class RunOut(BaseModel):
 
 @router.post("", status_code=202)
 async def ask(
-    question: Question, db: Db, slug: Slug, launch: Annotated[Launcher, Depends(get_launcher)]
+    question: Question,
+    db: Db,
+    slug: Slug,
+    user: CurrentUser,
+    launch: Annotated[Launcher, Depends(get_launcher)],
 ) -> RunCreated:
     world = (
         await db.execute(
@@ -164,12 +175,16 @@ async def ask(
         raise HTTPException(404, f"no world '{slug}': build it first")
     company, state = world
     if question.thread_id is None:
-        thread = Thread(company_id=company.id)
+        thread = Thread(company_id=company.id, user_id=user.id)
         db.add(thread)
         await db.flush()
     else:
         thread = await db.scalar(
-            select(Thread).where(Thread.id == question.thread_id, Thread.company_id == company.id)
+            select(Thread).where(
+                Thread.id == question.thread_id,
+                Thread.company_id == company.id,
+                Thread.user_id == user.id,
+            )
         )
         if thread is None:
             raise HTTPException(404, "no such conversation")
@@ -185,14 +200,15 @@ async def ask(
     return RunCreated(id=run.id, thread_id=thread.id)
 
 
-async def own_run(run_id: int, db: Db, slug: Slug) -> Run:
+async def own_run(run_id: int, db: Db, slug: Slug, user: CurrentUser) -> Run:
     """404, not 403: do not tell a stranger that the run exists."""
     run = await db.scalar(
         select(Run)
         .join(Thread, Thread.id == Run.thread_id)
         .join(Company, Company.id == Thread.company_id)
-        .where(Run.id == run_id, Company.slug == slug)
+        .where(Run.id == run_id, Company.slug == slug, Thread.user_id == user.id)
     )
+    await db.commit()  # a stream must not keep this connection
     if run is None:
         raise HTTPException(404, "no such run")
     return run
@@ -220,17 +236,22 @@ async def load_run(session: AsyncSession, run: Run) -> RunOut:
             ArtifactOut(id=a.ref, type=a.type, summary=a.summary, data=a.data, sim_time=a.sim_time)
             for a in artifacts
         ],
-        proposals=await load_proposals(session, run.id),
+        proposals=await load_proposals(session, Proposal.run_id == run.id),
     )
 
 
-async def load_proposals(session: AsyncSession, run_id: int) -> list[ProposalOut]:
+async def load_proposals(
+    session: AsyncSession, condition: ColumnElement[bool]
+) -> list[ProposalOut]:
     destination, planned_to = aliased(Warehouse), aliased(Warehouse)
     proposals = await session.execute(
-        select(Proposal, destination.code, TransferOrder)
+        select(Proposal, destination.code, TransferOrder, User.username)
         .join(destination, destination.id == Proposal.destination_id)
         .outerjoin(TransferOrder, TransferOrder.proposal_id == Proposal.id)
-        .where(Proposal.run_id == run_id)
+        .join(Run, Run.id == Proposal.run_id)
+        .join(Thread, Thread.id == Run.thread_id)
+        .outerjoin(User, User.id == Thread.user_id)
+        .where(condition)
         .order_by(Proposal.id)
     )
     lines = (
@@ -243,18 +264,22 @@ async def load_proposals(session: AsyncSession, run_id: int) -> list[ProposalOut
                 planned_to.code.label("old_destination"),
                 ProposalLine.to_route_id.label("route_id"),
                 (Truck.progress_m > ProposalLine.exit_progress_m).label("passed_exit"),
+                ProposalLine.storm_km_old,
+                ProposalLine.storm_km_new,
             )
             .join(Proposal, Proposal.id == ProposalLine.proposal_id)
             .join(Shipment, Shipment.id == ProposalLine.shipment_id)
             .join(planned_to, planned_to.id == Shipment.destination_warehouse_id)
             .join(Truck, Truck.id == ProposalLine.truck_id)
-            .where(Proposal.run_id == run_id)
+            .where(condition)
             .order_by(Shipment.code)
         )
     ).all()
     return [
         ProposalOut(
             id=p.id,
+            run_id=p.run_id,
+            asked_by=asked_by,
             status=p.status,
             destination=code,
             pallets=p.pallets,
@@ -268,7 +293,7 @@ async def load_proposals(session: AsyncSession, run_id: int) -> list[ProposalOut
                 if line.proposal_id == p.id
             ],
         )
-        for p, code, order in proposals
+        for p, code, order, asked_by in proposals
     ]
 
 
@@ -278,8 +303,13 @@ async def read_run(run: OwnRun, db: Db) -> RunOut:
 
 
 async def run_events(sessions: SessionFactory, run_id: int, after: int) -> AsyncIterator[str]:
-    """One `step` event per saved step, then one `done` event. The table is the replay buffer."""
+    """One `step` event per saved step, then one `done` event. The table is the replay buffer.
+
+    While a proposal waits, the stream stays open: a `waiting` event shows it, and the steps
+    after the decision follow, whoever made it.
+    """
     quiet_s = 0.0
+    shown: int | None = None  # the proposal of the last `waiting` event
     while True:
         async with sessions() as session:
             # Read the run BEFORE its steps: if it is finished here, no step can come later.
@@ -291,7 +321,7 @@ async def run_events(sessions: SessionFactory, run_id: int, after: int) -> Async
                     .order_by(RunStep.id)
                 )
             ).all()
-            done = None if run.status == "running" else await load_run(session, run)
+            now = None if run.status == "running" else await load_run(session, run)
         for step in steps:
             data = {
                 "kind": step.kind,
@@ -301,14 +331,18 @@ async def run_events(sessions: SessionFactory, run_id: int, after: int) -> Async
             yield f"id: {step.id}\nevent: step\ndata: {json.dumps(data)}\n\n"
             after = step.id
             quiet_s = 0.0
-        if done is not None:
-            yield f"event: done\ndata: {done.model_dump_json()}\n\n"
+        if now is not None and now.status != "awaiting_approval":
+            yield f"event: done\ndata: {now.model_dump_json()}\n\n"
             return
+        if now is not None and now.proposals[-1].id != shown:
+            yield f"event: waiting\ndata: {now.model_dump_json()}\n\n"
+            shown = now.proposals[-1].id
         if quiet_s >= KEEPALIVE_S:
             yield ": keepalive\n\n"
             quiet_s = 0.0
-        await asyncio.sleep(POLL_S)
-        quiet_s += POLL_S
+        pause = POLL_S if now is None else WAITING_POLL_S
+        await asyncio.sleep(pause)
+        quiet_s += pause
 
 
 @router.get("/{run_id}/stream")

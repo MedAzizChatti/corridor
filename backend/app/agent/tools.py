@@ -229,6 +229,7 @@ def read_tools() -> list[Tool[Any]]:
             "List the weather hazards that are active right now, with their codes.",
             NoArgs,
             get_hazards,
+            "dispatcher",
         ),
         Tool(
             "find_affected_shipments",
@@ -236,17 +237,20 @@ def read_tools() -> list[Tool[Any]]:
             "orders. Use it for questions about affected deliveries, trucks or orders.",
             AffectedArgs,
             find_affected_shipments,
+            "dispatcher",
         ),
         Tool(
             "get_fleet_status",
             "Count and list the trucks: idle, in_transit or arrived.",
             FleetArgs,
             get_fleet_status,
+            "dispatcher",
         ),
         Tool(
             "list_warehouses",
             "List the warehouses, their capacity, and the hazards that cover them now.",
             NoArgs,
             list_warehouses,
+            "dispatcher",
         ),
     ]

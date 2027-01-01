@@ -8,13 +8,19 @@ from sqlalchemy import select
 
 from app.agent.approve import approve
 from app.agent.decisions import AlreadyDecided, reject
-from app.models import Company, Proposal
-from app.routers.runs import Launcher, get_launcher
-from app.routers.sim import Db, Slug
+from app.models import Company, Proposal, Run, Thread
+from app.routers.auth import CurrentUser, Manager
+from app.routers.runs import Launcher, ProposalOut, get_launcher, load_proposals
+from app.routers.sim import Db, Slug, company_id_of
 
 router = APIRouter(prefix="/proposals")
 
-DEMO_USER = "demo"  # until login exists (Phase 7)
+
+@router.get("")
+async def waiting_proposals(db: Db, slug: Slug) -> list[ProposalOut]:
+    """Everything that waits for a decision, whoever asked for it."""
+    mine = Proposal.company_id == company_id_of(slug)
+    return await load_proposals(db, mine & (Proposal.status == "pending"))
 
 
 async def own_proposal(proposal_id: int, db: Db, slug: Slug) -> Proposal:
@@ -42,22 +48,27 @@ class Decided(BaseModel):
 
 
 @router.post("/{proposal_id}/approve")
-async def approve_proposal(proposal: OwnProposal, db: Db, launch: Launch) -> Decided:
+async def approve_proposal(proposal: OwnProposal, user: Manager, db: Db, launch: Launch) -> Decided:
     try:
-        await approve(db, proposal.id, DEMO_USER)
+        await approve(db, proposal.id, user.username)
     except AlreadyDecided:
         raise HTTPException(409, "someone already decided about this proposal") from None
-    except NotImplementedError:
-        raise HTTPException(501, "approving is not written yet") from None
     return await _finish(db, proposal, launch)
 
 
 @router.post("/{proposal_id}/reject")
 async def reject_proposal(
-    proposal: OwnProposal, rejection: Rejection, db: Db, launch: Launch
+    proposal: OwnProposal, rejection: Rejection, user: CurrentUser, db: Db, launch: Launch
 ) -> Decided:
+    asked_by = await db.scalar(
+        select(Thread.user_id)
+        .join(Run, Run.thread_id == Thread.id)
+        .where(Run.id == proposal.run_id)
+    )
+    if user.role != "manager" and user.id != asked_by:  # you may withdraw your own proposal
+        raise HTTPException(403, "only a manager can reject the proposal of someone else")
     try:
-        await reject(db, proposal.id, DEMO_USER, rejection.reason)
+        await reject(db, proposal.id, user.username, rejection.reason)
     except AlreadyDecided:
         raise HTTPException(409, "someone already decided about this proposal") from None
     return await _finish(db, proposal, launch)

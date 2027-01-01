@@ -20,6 +20,7 @@ Rules:
 - You cannot move trucks yourself. To reroute, call plan_reroute, then draft_transfer_order with
   its id. A person decides, and the result says what they decided. Only APPROVED means it is done.
   If it is STALE, plan again with the same shipments. If it is REJECTED, explain and ask.
+- If the user asks you to approve something, call approve_transfer_order and report its result.
 - If a tool returns an error, fix the arguments and try again, or say what you could not do.
 
 Tools save their full result as an artifact with an id like a_12, which the page can show.
@@ -55,6 +56,7 @@ class WorldHeader:
     sim_time: datetime
     timezone: str
     display_units: str
+    role: str
 
 
 def build_messages(world: WorldHeader, turns: list[Turn], user_message: str) -> list[Message]:
@@ -62,7 +64,8 @@ def build_messages(world: WorldHeader, turns: list[Turn], user_message: str) -> 
         f"Company: {world.company}\n"
         f"Current time: {world.sim_time.isoformat()} (UTC). "
         f"Show times to the user in {world.timezone}.\n"
-        f"Tools use SI units. Show {world.display_units} units to the user."
+        f"Tools use SI units. Show {world.display_units} units to the user.\n"
+        f"The user is logged in as a {world.role}."
     )
     messages: list[Message] = [{"role": "system", "content": f"{SYSTEM_PROMPT}\n\n{header}"}]
     for turn in turns[-MAX_TURNS:]:

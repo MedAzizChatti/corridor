@@ -18,6 +18,9 @@ class Thread(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    # The agent works with this person's rights (ADR 0014). None = a thread without a person
+    # (evals, old data): it gets the lowest rights.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
 
 
 class Run(Base):

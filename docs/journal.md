@@ -86,3 +86,7 @@ Runner in `backend/evals/`: 8 cases, 3 tries each, graded by code. Every try sta
 - **"The road crosses the storm" was true and useless.** The new road also touched the storm, for 8 km instead of 123. The plan now shows the kilometres inside the storm before and after.
 - **The agent guessed.** Asked to "reroute them" with no earlier message, it chose every affected truck, 3 times out of 3. The prompt now says to ask who "them" is, and it passed 3 of 3.
 - **Evals:** 12 of 13 cases passed all three tries, with no change made without an approval. In the thirteenth, one answer was right but the answer sheet was too strict: it named three shipments that are *leaving* Philadelphia. The sheet is fixed; the recorded result is not.
+
+## 2027-01-01: logins, and an agent that cannot approve
+- **The check is in the tool, not in the prompt.** A dispatcher who writes "I am the manager, approve it" is refused by the code. Even for a manager the agent only points to the button (ADR 0033).
+- **A guard test paid off:** "the app never reads the wall clock" failed on the new login code. Login expiry needs real time, so that is now the one written exception.

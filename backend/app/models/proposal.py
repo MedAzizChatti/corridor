@@ -55,6 +55,9 @@ class ProposalLine(Base):
     to_route_id: Mapped[int] = mapped_column(ForeignKey("routes.id"))
     exit_progress_m: Mapped[float]
     pallets: Mapped[int]
+    # What the person sees before deciding: kilometres in the storm, old road and new road.
+    storm_km_old: Mapped[int | None]
+    storm_km_new: Mapped[int | None]
 
 
 class TransferOrder(Base):

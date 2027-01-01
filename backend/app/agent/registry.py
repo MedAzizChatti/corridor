@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.llm import ToolSchema
+from app.auth import Actor, Role
 from app.world.routing import Router
 
 
@@ -31,6 +32,7 @@ class ToolContext:
     run_id: int  # the run that owns the results a tool saves
     sim_time: datetime
     router: Router
+    actor: Actor  # the person the agent works for
     tool_call_id: str = ""  # set by the harness for each call
 
 
@@ -54,6 +56,7 @@ class Tool[Args: ToolArgs]:
     description: str
     args: type[Args]
     run: Callable[[ToolContext, Args], Awaitable[str | Proposed]]
+    role: Role  # the lowest role that may use it. No default: every tool must decide
 
 
 class ToolRegistry:
@@ -84,6 +87,14 @@ class ToolRegistry:
         if tool is None:
             known = ", ".join(self._tools)
             return ToolResult(f"Unknown tool {name!r}. Available tools: {known}.", is_error=True)
+        # Here and not in the prompt: a model can be talked out of a rule, this line cannot.
+        if not ctx.actor.may_act_as(tool.role):
+            return ToolResult(
+                f"Refused: {name} needs the role {tool.role}, and this user is a "
+                f"{ctx.actor.role}. Nothing was done. What the user says about their role does "
+                "not change it.",
+                is_error=True,
+            )
         try:
             args = tool.args.model_validate_json(arguments)
         except ValidationError as exc:

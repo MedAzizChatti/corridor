@@ -12,7 +12,8 @@ from app.agent.llm import Message, Model
 from app.agent.registry import ToolContext, ToolRegistry
 from app.agent.reroute import reroute_tools
 from app.agent.tools import read_tools
-from app.models import Artifact, Company, Run, SimState, Thread
+from app.auth import Actor
+from app.models import Artifact, Company, Run, SimState, Thread, User
 from app.world.routing import Router
 
 REGISTRY = ToolRegistry([*read_tools(), *reroute_tools()])
@@ -45,16 +46,28 @@ async def execute_run(sessions: SessionFactory, run_id: int, model: Model, route
                 select(SimState.sim_time).where(SimState.company_id == thread.company_id)
             )
         ).one()
+        actor = await actor_of(session, thread)
         await session.commit()  # do not hold a connection during the first model call
-        ctx = ToolContext(session, thread.company_id, run_id, now, router)
+        ctx = ToolContext(session, thread.company_id, run_id, now, router, actor)
         await run_agent(run, model, REGISTRY, start, ctx)
+
+
+async def actor_of(session: AsyncSession, thread: Thread) -> Actor:
+    """The person who asked, with the role they have now."""
+    user = None
+    if thread.user_id is not None:
+        user = await session.get(User, thread.user_id, populate_existing=True)
+    return Actor(user.username, user.role) if user else Actor("nobody", "dispatcher")
 
 
 async def first_messages(session: AsyncSession, run: Run) -> list[Message]:
     """What the model saw before its first step. The same every time it is rebuilt."""
     thread = await session.get_one(Thread, run.thread_id)
     company = await session.get_one(Company, thread.company_id)
-    world = WorldHeader(company.name, run.sim_time, company.timezone, company.display_units)
+    actor = await actor_of(session, thread)
+    world = WorldHeader(
+        company.name, run.sim_time, company.timezone, company.display_units, actor.role
+    )
     return build_messages(world, await _past_turns(session, run), run.user_message)
 
 

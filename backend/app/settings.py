@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+    # Signs the login cookies. Empty = a random one, so a restart logs everybody out.
+    jwt_secret: str = ""
+    demo_login: bool = False  # one-click login without a password, for the public demo
     osrm_url: str = "https://router.project-osrm.org"
     sim_company_slug: str | None = None  # the world to simulate; None = no simulator
     # Any OpenAI-compatible provider (ADR 0008). Empty = the agent is off.

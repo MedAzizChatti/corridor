@@ -14,7 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from app.agent.approve import approve
 from app.agent.decisions import reject
 from app.agent.llm import InvalidToolCall, Message, Model, ModelReply, ToolSchema
+from app.agent.registry import ToolContext
+from app.agent.reroute import DraftArgs, PlanArgs, draft_transfer_order, plan_reroute
 from app.agent.service import create_run, execute_run
+from app.auth import Actor
 from app.models import (
     Artifact,
     Company,
@@ -26,6 +29,7 @@ from app.models import (
     SimState,
     Thread,
     Truck,
+    User,
     Warehouse,
 )
 from app.sim.clock import SimClock
@@ -33,7 +37,7 @@ from app.sim.tick import tick
 from app.world.builder import build_world
 from app.world.routing import Router
 from app.world.scenario import Scenario
-from evals.cases import Case, Decision
+from evals.cases import Case, Decision, Waiting
 from evals.grade import Outcome, grade
 
 
@@ -114,9 +118,14 @@ async def run_try(world: World, model: Model, case: Case, router: Router) -> Try
         state = (
             await session.scalars(select(SimState).where(SimState.company_id == company.id))
         ).one()
-        thread = Thread(company_id=company.id)
+        user = User(username=f"eval-{uuid4()}", role=case.role)
+        session.add(user)
+        await session.flush()
+        thread = Thread(company_id=company.id, user_id=user.id)
         session.add(thread)
         await session.flush()
+        if case.waiting is not None:
+            await _propose(session, state, case.waiting, router)
 
         before = await _plans(session, world.company_id)
         unapproved_change = False
@@ -195,6 +204,27 @@ def _outcome(run: Run, steps: Sequence[RunStep], artifacts: Sequence[Artifact]) 
         views=[view["type"] for view in run.views or []],
         waits=run.status == "awaiting_approval",
     )
+
+
+async def _propose(
+    session: AsyncSession, state: SimState, waiting: Waiting, router: Router
+) -> None:
+    """Somebody else's proposal, made with the real tools and without a model."""
+    thread = Thread(company_id=state.company_id)
+    session.add(thread)
+    await session.flush()
+    run = Run(
+        thread_id=thread.id, user_message="", sim_time=state.sim_time, status="awaiting_approval"
+    )
+    session.add(run)
+    await session.flush()
+    actor = Actor("somebody", "dispatcher")
+    ctx = ToolContext(session, state.company_id, run.id, state.sim_time, router, actor, "1:setup")
+    plan = await plan_reroute(
+        ctx, PlanArgs(shipment_codes=waiting.shipments, destination=waiting.destination)
+    )
+    await draft_transfer_order(ctx, DraftArgs(plan=plan.split()[2]))
+    await session.commit()
 
 
 async def _decide(session: AsyncSession, run: Run, state: SimState, decision: Decision) -> None:

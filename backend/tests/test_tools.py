@@ -12,7 +12,7 @@ from app.agent.registry import ToolContext, ToolResult
 from app.agent.service import REGISTRY
 from app.models import Artifact, Company, Hazard, Order, Route, Run, Shipment, Thread
 from app.world.routing import FakeRouter
-from tests.factories import make_company, make_truck, make_warehouse, point
+from tests.factories import DISPATCHER, make_company, make_truck, make_warehouse, point
 
 NOW = datetime(2026, 10, 29, 14, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
@@ -103,7 +103,12 @@ async def ctx(db_session: AsyncSession) -> ToolContext:
     run = await make_run(db_session, company)
     await db_session.commit()
     return ToolContext(
-        session=db_session, company_id=company.id, run_id=run.id, sim_time=NOW, router=FakeRouter()
+        session=db_session,
+        company_id=company.id,
+        run_id=run.id,
+        sim_time=NOW,
+        router=FakeRouter(),
+        actor=DISPATCHER,
     )
 
 
@@ -202,7 +207,12 @@ async def test_another_company_is_never_visible(ctx: ToolContext, tool: str) -> 
     other = await make_company(ctx.session, "other-co")
     run = await make_run(ctx.session, other)
     theirs = ToolContext(
-        ctx.session, company_id=other.id, run_id=run.id, sim_time=NOW, router=FakeRouter()
+        ctx.session,
+        company_id=other.id,
+        run_id=run.id,
+        sim_time=NOW,
+        router=FakeRouter(),
+        actor=DISPATCHER,
     )
 
     result = await call(theirs, tool)

@@ -43,6 +43,12 @@ class DraftArgs(ToolArgs):
     plan: str = Field(description="The id returned by plan_reroute, for example a_12")
 
 
+class ApproveArgs(ToolArgs):
+    proposal_id: int | None = Field(
+        default=None, description="Leave out to see every transfer order that waits"
+    )
+
+
 async def plan_reroute(ctx: ToolContext, args: PlanArgs) -> str:
     warehouses = {
         row.code: row
@@ -267,13 +273,44 @@ async def draft_transfer_order(ctx: ToolContext, args: DraftArgs) -> Proposed:
             Proposal.run_id == ctx.run_id, Proposal.tool_call_id == ctx.tool_call_id
         )
         return Proposed((await ctx.session.scalars(again)).one())
-    keys = ("truck_id", "shipment_id", "from_route_id", "exit_progress_m", "pallets")
+    keys = ("truck_id", "shipment_id", "from_route_id", "exit_progress_m", "pallets",
+            "storm_km_old", "storm_km_new")  # fmt: skip
     ctx.session.add_all(
         ProposalLine(proposal_id=created, to_route_id=row["route_id"], **{k: row[k] for k in keys})
         for row in rows
     )
     await ctx.session.flush()
     return Proposed(created)
+
+
+async def approve_transfer_order(ctx: ToolContext, args: ApproveArgs) -> str:
+    """Never approves, not even for a manager (ADR 0033).
+
+    Text inside our data could tell the model to call this. So the result only points at the
+    button: the decision must come from a person, outside the conversation.
+    """
+    waiting = (
+        select(Proposal.id, Proposal.pallets, Warehouse.code)
+        .join(Warehouse, Warehouse.id == Proposal.destination_id)
+        .where(Proposal.company_id == ctx.company_id, Proposal.status == "pending")
+        .order_by(Proposal.id)
+    )
+    found = {
+        id_: f"proposal {id_} ({pallets} pallets to {code})"
+        for id_, pallets, code in await ctx.session.execute(waiting)
+    }
+    if args.proposal_id is not None and args.proposal_id not in found:
+        raise ToolError(
+            f"Proposal {args.proposal_id} is not waiting for a decision. "
+            f"Waiting: {', '.join(found.values()) or 'nothing'}."
+        )
+    if not found:
+        return "No transfer order is waiting for a decision."
+    chosen = found.values() if args.proposal_id is None else [found[args.proposal_id]]
+    return (
+        f"Waiting for a decision: {', '.join(chosen)}. NOT approved: you cannot approve for the "
+        "user. Ask them to press Approve on its card, under 'Waiting for a decision'."
+    )
 
 
 def reroute_tools() -> list[Tool[Any]]:
@@ -284,6 +321,7 @@ def reroute_tools() -> list[Tool[Any]]:
             "Changes nothing. Leave out shipments that already go there.",
             PlanArgs,
             plan_reroute,
+            "dispatcher",
         ),
         Tool(
             "draft_transfer_order",
@@ -291,5 +329,13 @@ def reroute_tools() -> list[Tool[Any]]:
             "The result is their decision.",
             DraftArgs,
             draft_transfer_order,
+            "dispatcher",
+        ),
+        Tool(
+            "approve_transfer_order",
+            "Use it when the user asks you to approve a transfer order. Only for managers.",
+            ApproveArgs,
+            approve_transfer_order,
+            "manager",
         ),
     ]

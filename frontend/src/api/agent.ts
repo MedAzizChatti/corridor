@@ -1,3 +1,6 @@
+import { post } from './http'
+import { openStream } from './stream'
+
 export type OrderRow = { code: string; customer: string; pallets: number; due_at: string }
 
 export type ShipmentRow = {
@@ -67,6 +70,8 @@ export type View = { type: 'map' | 'table'; artifacts: string[] }
 
 export type Proposal = {
   id: number
+  run_id: number
+  asked_by: string | null
   status: 'pending' | 'executed' | 'rejected' | 'stale' | 'expired'
   destination: string
   pallets: number
@@ -81,6 +86,8 @@ export type Proposal = {
     old_destination: string
     route_id: number
     passed_exit: boolean
+    storm_km_old: number | null
+    storm_km_new: number | null
   }[]
 }
 
@@ -101,19 +108,21 @@ export type Asked = { ok: true; id: number; thread_id: number } | { ok: false; e
 
 /** Never throws. */
 export async function ask(message: string, threadId: number | null): Promise<Asked> {
+  const sent = await post<{ id: number; thread_id: number }>(
+    '/api/runs',
+    { message, thread_id: threadId },
+    'The question was refused.',
+  )
+  return sent.ok ? { ok: true, ...sent.body } : { ok: false, error: sent.error }
+}
+
+/** Every proposal that waits for a decision. Never throws: null means it could not be loaded. */
+export async function fetchWaiting(): Promise<Proposal[] | null> {
   try {
-    const res = await fetch('/api/runs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, thread_id: threadId }),
-    })
-    const body = await res.json()
-    if (res.ok) return { ok: true, id: body.id, thread_id: body.thread_id }
-    // FastAPI sends a string for our own errors and a list for invalid input.
-    const error = typeof body.detail === 'string' ? body.detail : 'The question was refused.'
-    return { ok: false, error }
+    const res = await fetch('/api/proposals')
+    return res.ok ? ((await res.json()) as Proposal[]) : null
   } catch {
-    return { ok: false, error: 'The backend does not answer.' }
+    return null
   }
 }
 
@@ -126,32 +135,38 @@ export async function decide(
   action: 'approve' | 'reject',
   reason: string,
 ): Promise<Decided> {
-  try {
-    const res = await fetch(`/api/proposals/${proposalId}/${action}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: action === 'reject' ? JSON.stringify({ reason }) : undefined,
-    })
-    const body = await res.json()
-    if (res.ok) return { ok: true, run_id: body.run_id, status: body.status }
-    const error = typeof body.detail === 'string' ? body.detail : 'The decision was refused.'
-    return { ok: false, error }
-  } catch {
-    return { ok: false, error: 'The backend does not answer.' }
-  }
+  const sent = await post<{ run_id: number; status: Proposal['status'] }>(
+    `/api/proposals/${proposalId}/${action}`,
+    action === 'reject' ? { reason } : undefined,
+    'The decision was refused.',
+  )
+  return sent.ok ? { ok: true, ...sent.body } : { ok: false, error: sent.error }
 }
 
-/** Follows one run until it ends or waits for a decision. Closing it stops the view, not the run. */
+/**
+ * Follows one run until it ends. Closing it stops the view, not the run.
+ *
+ * While a proposal waits, `onWaiting` shows it and the stream stays open: the next steps
+ * arrive when somebody decides, on this page or on another one.
+ */
 export function followRun(
   runId: number,
   onStep: (step: Step) => void,
+  onWaiting: (run: Run) => void,
   onDone: (run: Run) => void,
 ): () => void {
-  const source = new EventSource(`/api/runs/${runId}/stream`)
-  source.addEventListener('step', (event) => onStep(JSON.parse(event.data) as Step))
-  source.addEventListener('done', (event) => {
-    source.close() // otherwise the browser would reconnect and ask again
-    onDone(JSON.parse(event.data) as Run)
+  let seen = 0 // a new connection sends every step again
+  const stop = openStream(`/api/runs/${runId}/stream`, (source) => {
+    source.addEventListener('step', (event) => {
+      if (Number(event.lastEventId) <= seen) return
+      seen = Number(event.lastEventId)
+      onStep(JSON.parse(event.data) as Step)
+    })
+    source.addEventListener('waiting', (event) => onWaiting(JSON.parse(event.data) as Run))
+    source.addEventListener('done', (event) => {
+      stop() // otherwise the browser would reconnect and ask again
+      onDone(JSON.parse(event.data) as Run)
+    })
   })
-  return () => source.close()
+  return stop
 }

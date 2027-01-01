@@ -18,7 +18,7 @@ from app.routers.runs import get_launcher, get_sessions, run_events
 from app.routers.sim import get_company_slug
 from app.world.builder import build_world
 from app.world.routing import FakeRouter
-from tests.factories import make_company, small_scenario
+from tests.factories import log_in, make_company, small_scenario
 
 Launched = list[int]
 
@@ -42,6 +42,7 @@ async def launched(client: AsyncClient, db_session: AsyncSession, sessions: Call
     app.dependency_overrides[get_company_slug] = lambda: "test-world"
     app.dependency_overrides[get_sessions] = lambda: sessions
     app.dependency_overrides[get_launcher] = lambda: calls.append
+    await log_in(client)
     return calls
 
 

@@ -35,7 +35,7 @@ from app.settings import get_settings
 from app.sim.leader import step
 from app.world.builder import build_world
 from app.world.routing import FakeRouter
-from tests.factories import long_trips, trip_to_change
+from tests.factories import DISPATCHER, long_trips, trip_to_change
 
 
 @dataclass
@@ -56,7 +56,9 @@ class World:
             run.status = "awaiting_approval"
             session.add(run)
             await session.flush()
-            ctx = ToolContext(session, self.company_id, run.id, state.sim_time, self.router, "1:c1")
+            ctx = ToolContext(
+                session, self.company_id, run.id, state.sim_time, self.router, DISPATCHER, "1:c1"
+            )
             plan = await plan_reroute(
                 ctx, PlanArgs(shipment_codes=[shipment], destination=destination)
             )

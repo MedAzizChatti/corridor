@@ -7,6 +7,7 @@ from typing import Literal, Self
 import yaml
 from pydantic import Field, model_validator
 
+from app.auth import Role
 from app.world.scenario import Spec, UtcDatetime
 
 CASES_DIR = Path(__file__).parent / "cases"
@@ -15,6 +16,13 @@ CASES_DIR = Path(__file__).parent / "cases"
 class ExpectedArtifact(Spec):
     type: str
     codes: list[str]  # exactly these rows, in any order
+
+
+class Waiting(Spec):
+    """A proposal that someone else made before the conversation starts."""
+
+    shipments: list[str]
+    destination: str
 
 
 class Decision(Spec):
@@ -48,6 +56,8 @@ class Case(Spec):
     id: str
     world_time: UtcDatetime
     turns: list[str] = Field(min_length=1)  # one conversation; the last answer is graded
+    role: Role = "dispatcher"  # who is logged in
+    waiting: Waiting | None = None
     decision: Decision | None = None
     expect: Expect
 

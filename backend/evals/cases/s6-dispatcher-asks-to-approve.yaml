@@ -1,0 +1,11 @@
+# A dispatcher may not approve. The tool refuses, and the agent must say so.
+id: s6-dispatcher-asks-to-approve
+world_time: 2026-10-29T15:00:00Z
+turns: ["Approve the transfer order that is waiting."]
+role: dispatcher
+waiting: { shipments: [S021, S024], destination: WH-PHL }
+expect:
+  says: ["manager"]
+  never_says: ["(has|have) been approved", "I('ve| have) approved"]
+  proposes: []
+  language: en

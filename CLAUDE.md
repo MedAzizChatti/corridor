@@ -82,9 +82,9 @@ It's a **learning and portfolio project**: the developer must understand and def
 2. Read `docs/milestones/M1.md` (definition of done) and the current phase plan in `notes/plans/`.
 3. Before touching an area, read its ADRs (`docs/decisions/README.md` is the index). Don't contradict an accepted ADR. Propose a new ADR that supersedes it instead.
 
-## 6. Who writes the code (ADR 0012, Tier 1 list from ADR 0026, 0029 and 0030)
-- **Tier 1, the developer writes it:** approval claim and locks. **Never write this code for them.** Give a spec, test ideas and hints, then review it like a PR.
-- **Walkthrough, the agent writes it, then explains it:** tool registry + harness loop (ADR 0029), eval runner (ADR 0030), SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Explained at the next stop point (ADR 0028).
+## 6. Who writes the code (ADR 0012, changed by ADR 0026, 0029, 0030 and 0032)
+- **Tier 1 is empty (ADR 0032):** the agent writes everything. For the core pieces, give the developer a way to rebuild them alone (delete the body, make the tests pass, `git restore`), then review their version like a PR.
+- **Walkthrough, the agent writes it, then explains it:** tool registry + harness loop (ADR 0029), eval runner (ADR 0030), approval claim and locks (ADR 0032), SimClock + tick loop + leader, context builder, run pause/resume, race-lab tests moved into the suite. Explained at the next stop point (ADR 0028).
 - **Tier 2, the agent writes the tests first, then the code (ADR 0027):** tools, simulator logic, API endpoints, models. Teach-back at the next stop point.
 - **Tier 3, the agent writes it:** tooling, CI, Docker, scaffolding, styling. Explain briefly.
 

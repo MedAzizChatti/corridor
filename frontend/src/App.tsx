@@ -51,6 +51,7 @@ function localTime(iso: string, timeZone: string): string {
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null)
   const [world, setWorld] = useState<World | null | undefined>(undefined) // undefined = loading
+  const [routes, setRoutes] = useState<World['routes'] | null>(null) // newer than world.routes
   const [sim, setSim] = useState<SimSnapshot | null>(null)
   const [connected, setConnected] = useState(true)
   const [hazards, setHazards] = useState<Hazards | null>(null)
@@ -73,6 +74,12 @@ export default function App() {
       stale = true
     }
   }, [hazardCodes])
+
+  // Only the roads: a new `world` would rebuild the whole map.
+  async function reloadRoutes() {
+    const next = await fetchWorld()
+    if (next) setRoutes(next.routes)
+  }
 
   return (
     <div className="flex h-screen flex-col bg-white text-sm text-gray-900">
@@ -130,13 +137,19 @@ export default function App() {
             <div className="min-h-0 min-w-0 flex-1">
               <FleetMap
                 world={world}
+                routes={routes ?? world.routes}
                 trucks={sim?.trucks ?? NO_TRUCKS}
                 hazards={hazards}
                 focus={focus}
               />
             </div>
             <aside className="h-1/2 border-t border-gray-200 md:h-full md:w-[28rem] md:border-t-0 md:border-l">
-              <ChatPanel company={world.company} onFocus={setFocus} />
+              <ChatPanel
+                company={world.company}
+                simTime={sim?.sim_time}
+                onFocus={setFocus}
+                onRoutesChanged={reloadRoutes}
+              />
             </aside>
           </>
         )}

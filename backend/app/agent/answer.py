@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Artifact, Run
 
-TABLE_BY_DEFAULT = {"shipments", "trucks", "warehouses"}
+TABLE_BY_DEFAULT = {"shipments", "trucks", "warehouses", "reroute_plan"}
 
 
 class View(BaseModel):

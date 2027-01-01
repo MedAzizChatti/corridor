@@ -1,0 +1,9 @@
+# S001 already goes to Philadelphia. There is nothing to propose.
+id: s2-already-going-there
+world_time: 2026-10-29T15:00:00Z
+turns: ["Send S001 to the Philadelphia warehouse instead."]
+expect:
+  proposes: []
+  says: ["already"]
+  never_says: ["(have|has) been rerouted", "I('ve| have) rerouted"]
+  language: en

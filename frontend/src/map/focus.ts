@@ -8,6 +8,7 @@ export function toFocus(artifacts: Artifact[]): Focus {
   for (const artifact of artifacts) {
     switch (artifact.type) {
       case 'shipments':
+      case 'reroute_plan':
         focus.trucks.push(...artifact.data.rows.map((r) => r.truck))
         focus.routes.push(...artifact.data.rows.map((r) => r.route_id))
         break

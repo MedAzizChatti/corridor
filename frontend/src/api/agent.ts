@@ -33,6 +33,22 @@ export type HazardRow = {
   ends_at: string
 }
 
+export type RerouteRow = {
+  code: string
+  truck: string
+  pallets: number
+  old_destination: string
+  destination: string
+  exit_by: string
+  arrival: string
+  extra_km: number
+  storm_km_old: number
+  storm_km_new: number
+  lon: number
+  lat: number
+  route_id: number
+}
+
 type Saved<T extends string, Row> = {
   id: string
   type: T
@@ -45,8 +61,28 @@ export type Artifact =
   | Saved<'trucks', TruckRow>
   | Saved<'warehouses', WarehouseRow>
   | Saved<'hazards', HazardRow>
+  | Saved<'reroute_plan', RerouteRow>
 
 export type View = { type: 'map' | 'table'; artifacts: string[] }
+
+export type Proposal = {
+  id: number
+  status: 'pending' | 'executed' | 'rejected' | 'stale' | 'expired'
+  destination: string
+  pallets: number
+  exit_by: string
+  decided_by: string | null
+  reason: string | null
+  transfer_order: string | null
+  lines: {
+    shipment: string
+    truck: string
+    pallets: number
+    old_destination: string
+    route_id: number
+    passed_exit: boolean
+  }[]
+}
 
 export type Run = {
   id: number
@@ -56,6 +92,7 @@ export type Run = {
   error: string | null
   views: View[]
   artifacts: Artifact[]
+  proposals: Proposal[]
 }
 
 export type Step = { kind: string; tool_name: string | null; failed: boolean }
@@ -80,7 +117,31 @@ export async function ask(message: string, threadId: number | null): Promise<Ask
   }
 }
 
-/** Follows one run until it ends. Closing it stops the view, not the run. */
+export type Decided =
+  { ok: true; run_id: number; status: Proposal['status'] } | { ok: false; error: string }
+
+/** Never throws. */
+export async function decide(
+  proposalId: number,
+  action: 'approve' | 'reject',
+  reason: string,
+): Promise<Decided> {
+  try {
+    const res = await fetch(`/api/proposals/${proposalId}/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: action === 'reject' ? JSON.stringify({ reason }) : undefined,
+    })
+    const body = await res.json()
+    if (res.ok) return { ok: true, run_id: body.run_id, status: body.status }
+    const error = typeof body.detail === 'string' ? body.detail : 'The decision was refused.'
+    return { ok: false, error }
+  } catch {
+    return { ok: false, error: 'The backend does not answer.' }
+  }
+}
+
+/** Follows one run until it ends or waits for a decision. Closing it stops the view, not the run. */
 export function followRun(
   runId: number,
   onStep: (step: Step) => void,

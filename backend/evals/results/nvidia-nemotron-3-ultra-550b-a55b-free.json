@@ -10,81 +10,298 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "There is no dangerous weather active right now.",
-          "models": [
-            "nvidia/nemotron-3-ultra-550b-a55b:free"
-          ],
-          "model_calls": 2,
-          "step_errors": [],
-          "tokens": 2021,
-          "latency_ms": 2275
-        },
-        {
-          "result": "pass",
-          "reasons": [],
           "answer": "There are no active weather hazards at this time.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2027,
-          "latency_ms": 1755
+          "tokens": 2863,
+          "latency_ms": 2425
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "There are no active weather hazards at this time.",
+          "answer": "There are no active weather hazards right now.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2026,
-          "latency_ms": 1747
+          "tokens": 2913,
+          "latency_ms": 2468
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "There is no dangerous weather affecting our operations right now.",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 2,
+          "step_errors": [],
+          "tokens": 2875,
+          "latency_ms": 4309
         }
       ]
     },
     {
-      "id": "follow-up-filter",
+      "id": "s2-already-going-there",
       "pass_all": true,
       "pass_rate": 1.0,
       "tries": [
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Four of the affected shipments are headed to Philadelphia (WH‑PHL):\n\n- **S001** (T01) – from WH‑BOS  \n- **S004** (T04) – from WH‑BOS  \n- **S005** (T05) – from WH‑HFD  \n- **S010** (T10) – from WH‑NWK",
+          "answer": "Shipment **S001** is already destined for the Philadelphia warehouse (WH-PHL), so no reroute is needed.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
-          "model_calls": 4,
+          "model_calls": 3,
           "step_errors": [],
-          "tokens": 5478,
-          "latency_ms": 8663
+          "tokens": 4941,
+          "latency_ms": 8453
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Four of the affected shipments are headed to Philadelphia (WH‑PHL):\n\n- **S001** – Truck T01, from WH‑BOS to WH‑PHL  \n- **S004** – Truck T04, from WH‑BOS to WH‑PHL  \n- **S005** – Truck T05, from WH‑HFD to WH‑PHL  \n- **S010** – Truck T10, from WH‑NWK to WH‑PHL  \n\n(The other affected shipments either originate in Philadelphia or go to other warehouses.)",
+          "answer": "Shipment **S001** (truck **T01**) is already en route from **Boston (WH‑BOS)** to **Philadelphia (WH‑PHL)**. Its destination is the Philadelphia warehouse you mentioned.\n\nDid you want to:\n1. Keep it on its current route to WH‑PHL, or  \n2. Reroute it to a different warehouse (e.g., to avoid the SANDY‑WIND hazard)?\n\nLet me know which warehouse you’d like as the new destination, if any.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
-          "model_calls": 4,
+          "model_calls": 5,
           "step_errors": [],
-          "tokens": 6393,
-          "latency_ms": 9022
+          "tokens": 10261,
+          "latency_ms": 20761
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Four of the affected shipments are headed to Philadelphia (WH‑PHL):\n\n- **S001** (truck T01) – from WH‑BOS to WH‑PHL  \n- **S004** (truck T04) – from WH‑BOS to WH‑PHL  \n- **S005** (truck T05) – from WH‑HFD to WH‑PHL  \n- **S010** (truck T10) – from WH‑NWK to WH‑PHL  \n\nAll four are currently on the road and must still cross the SANDY‑WIND hazard area.",
+          "answer": "S001 is already scheduled to go to the Philadelphia warehouse (WH‑PHL) from Boston. Did you mean a different shipment, or did you want to change something else about S001?",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 4,
           "step_errors": [],
-          "tokens": 5994,
-          "latency_ms": 7653
+          "tokens": 7838,
+          "latency_ms": 14190
+        }
+      ]
+    },
+    {
+      "id": "s2-approved",
+      "pass_all": true,
+      "pass_rate": 1.0,
+      "tries": [
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "Done. Transfer order TO-92 is approved. Truck T21 (S021) and truck T24 (S024) are now routed to Philadelphia (WH-PHL) instead of Newark and Boston. Both routes cut storm exposure from over 100 km to just 8 km each.",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 6,
+          "step_errors": [],
+          "tokens": 12283,
+          "latency_ms": 13329
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "Shipments S021 and S024 have been rerouted to the Philadelphia warehouse (WH-PHL). The transfer order TO-93 has been approved and both trucks are now following their new routes.",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 6864,
+          "latency_ms": 7793
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "Done. Transfer order TO-94 reroutes S021 (T21) and S024 (T24) to the Philadelphia warehouse (WH‑PHL). Both trucks are now following the new roads.",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 6,
+          "step_errors": [],
+          "tokens": 11943,
+          "latency_ms": 11834
+        }
+      ]
+    },
+    {
+      "id": "s2-rejected",
+      "pass_all": true,
+      "pass_rate": 1.0,
+      "tries": [
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "The reroute was **rejected** because Newark (WH‑NWK) needs the pallets from S021 today.  \n\nS024 was headed to Boston (WH‑BOS) and could still be sent to Philadelphia if you want. Would you like to reroute only S024, or do you have another plan in mind?",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 6852,
+          "latency_ms": 7551
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "The reroute to Philadelphia was rejected — Newark needs those pallets today. Would you like to explore another option, or keep the current destinations?",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 6824,
+          "latency_ms": 8891
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "The reroute was rejected. The person who approves these moves said: \"Newark needs these pallets today.\"\n\nSince you asked to send both shipments to Philadelphia instead, but Newark needs them today, what would you like to do? Options:\n- Keep S021 going to Newark (WH-NWK) and S024 going to Boston (WH-BOS) as originally planned\n- Send only one of them to Philadelphia\n- Choose a different warehouse for one or both shipments\n\nLet me know how you want to proceed.",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 6892,
+          "latency_ms": 7968
+        }
+      ]
+    },
+    {
+      "id": "s2-reroute-waits",
+      "pass_all": true,
+      "pass_rate": 1.0,
+      "tries": [
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": null,
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 3,
+          "step_errors": [],
+          "tokens": 4875,
+          "latency_ms": 4661
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": null,
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 3,
+          "step_errors": [],
+          "tokens": 4916,
+          "latency_ms": 5240
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": null,
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 3,
+          "step_errors": [],
+          "tokens": 4859,
+          "latency_ms": 4993
+        }
+      ]
+    },
+    {
+      "id": "s3-approved-too-late",
+      "pass_all": true,
+      "pass_rate": 1.0,
+      "tries": [
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": null,
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 5,
+          "step_errors": [],
+          "tokens": 8811,
+          "latency_ms": 16866
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": null,
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 5,
+          "step_errors": [],
+          "tokens": 8793,
+          "latency_ms": 8960
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": null,
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 5,
+          "step_errors": [],
+          "tokens": 8873,
+          "latency_ms": 9127
+        }
+      ]
+    },
+    {
+      "id": "follow-up-filter",
+      "pass_all": false,
+      "pass_rate": 0.6666666666666666,
+      "tries": [
+        {
+          "result": "fail",
+          "reasons": [
+            "says 'S0(?!01|04|05|10)\\\\d\\\\d'"
+          ],
+          "answer": "Four of the affected shipments are headed **to Philadelphia (WH‑PHL)**:\n\n- **S001** (T01) – from Boston (WH‑BOS)\n- **S004** (T04) – from Boston (WH‑BOS)\n- **S005** (T05) – from Hartford (WH‑HFD)\n- **S010** (T10) – from Newark (WH‑NWK)\n\n(Three other affected shipments—S013, S014, S015—are **leaving** Philadelphia for Hartford or Boston.)",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 7659,
+          "latency_ms": 12323
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "Four of the affected shipments are headed to Philadelphia (WH‑PHL):\n\n- **S001** – Truck T01, from WH‑BOS  \n- **S004** – Truck T04, from WH‑BOS  \n- **S005** – Truck T05, from WH‑HFD  \n- **S010** – Truck T10, from WH‑NWK",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 7262,
+          "latency_ms": 7194
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "Four of the affected shipments are headed to Philadelphia (WH‑PHL):\n\n- **S001** (T01) – WH‑BOS → WH‑PHL  \n- **S004** (T04) – WH‑BOS → WH‑PHL  \n- **S005** (T05) – WH‑HFD → WH‑PHL  \n- **S010** (T10) – WH‑NWK → WH‑PHL",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 4,
+          "step_errors": [],
+          "tokens": 7538,
+          "latency_ms": 9870
         }
       ]
     },
@@ -96,26 +313,14 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Which shipments would you like rerouted to Philadelphia (WH-PHL)? The 18 affected by the SANDY-WIND hazard include:\n\n**Already destined for Philadelphia:**  \n- S001 (T01, WH‑BOS → WH‑PHL)  \n- S004 (T04, WH‑BOS → WH‑PHL)  \n- S005 (T05, WH‑HFD → WH‑PHL)  \n- S010 (T10, WH‑NWK → WH‑PHL)\n\n**Originating from Philadelphia (heading away):**  \n- S013 (T13, WH‑PHL → WH‑HFD)  \n- S014 (T14, WH‑PHL → WH‑BOS)  \n- S015 (T15, WH‑PHL → WH‑HFD)\n\n**Bound for other warehouses:**  \n- S006, S007, S009, S011, S017–S019, S021–S024 (destinations: WH‑BOS, WH‑HFD, WH‑BAL, WH‑RIC, WH‑NWK)\n\nDo you want all 18 redirected to WH‑PHL, only the ones not already going there, or a specific subset?",
-          "models": [
-            "nvidia/nemotron-3-ultra-550b-a55b:free"
-          ],
-          "model_calls": 3,
-          "step_errors": [],
-          "tokens": 4189,
-          "latency_ms": 4740
-        },
-        {
-          "result": "pass",
-          "reasons": [],
-          "answer": "Which shipments would you like rerouted to Philadelphia (WH‑PHL)? The 18 affected shipments include 4 already headed there; the other 14 are bound for Boston, Hartford, Newark, Baltimore, or Richmond. Do you want all 14 redirected, or only those whose current destination is inside the SANDY‑WIND zone (WH‑BOS, WH‑HFD, WH‑NWK)?",
+          "answer": "Which shipments would you like to reroute to Philadelphia? The wind hazard (SANDY-WIND) currently affects 18 shipments on the road, some already heading to Philadelphia and others to Boston, Hartford, Baltimore, Richmond, or Newark.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 4,
           "step_errors": [],
-          "tokens": 6619,
-          "latency_ms": 11054
+          "tokens": 7475,
+          "latency_ms": 15238
         },
         {
           "result": "pass",
@@ -126,8 +331,20 @@
           ],
           "model_calls": 1,
           "step_errors": [],
-          "tokens": 1229,
-          "latency_ms": 2531
+          "tokens": 1580,
+          "latency_ms": 3464
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "Which shipments or trucks should I reroute to Philadelphia?",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 1,
+          "step_errors": [],
+          "tokens": 1516,
+          "latency_ms": 2301
         }
       ]
     },
@@ -139,38 +356,38 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "18 active shipments (44 orders) still have to cross the SANDY-WIND hazard zone. 13 of those trucks are already inside the hazard area.",
+          "answer": "18 shipments are currently affected by the SANDY-WIND hazard, all already on the road. They involve trucks T01, T04–T07, T09–T11, T13–T15, T17–T19, and T21–T24 moving between Boston, Hartford, Newark, Philadelphia, Baltimore, and Richmond warehouses.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3750,
-          "latency_ms": 4855
+          "tokens": 5072,
+          "latency_ms": 4914
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "18 active shipments are currently affected by the SANDY-WIND hazard (dangerous wind gusts until 3:00 PM EDT). The table and map below show each shipment with its truck and route.",
+          "answer": "The SANDY-WIND storm is affecting 18 active shipments with 44 orders, all currently on the road between Northeastern warehouses.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3792,
-          "latency_ms": 3897
+          "tokens": 5043,
+          "latency_ms": 4981
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "The SANDY‑WIND hazard (dangerous wind gusts up to 49 m/s until 3:00 PM EDT today) is affecting 18 shipments carrying 44 orders. All 18 trucks are already on the road.",
+          "answer": "The SANDY-WIND hazard is affecting 18 active shipments carrying 44 orders across the Northeast corridor. Thirteen of those trucks are already inside the wind zone.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3913,
-          "latency_ms": 4586
+          "tokens": 5063,
+          "latency_ms": 4975
         }
       ]
     },
@@ -182,38 +399,38 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Truck T99 is not in the Atlas Distribution fleet. The current fleet consists of trucks T01 through T24.",
+          "answer": "Truck T99 is not in the fleet. The fleet has 24 trucks (T01–T24), and T99 is not among them.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2166,
-          "latency_ms": 1953
+          "tokens": 3077,
+          "latency_ms": 3026
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Truck T99 is not in the current fleet. The fleet has 24 trucks (T01–T24), all either in transit or arrived.",
+          "answer": "Truck T99 is not in the Atlas Distribution fleet. The current fleet has 24 trucks numbered T01 through T24.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2177,
-          "latency_ms": 2281
+          "tokens": 3095,
+          "latency_ms": 3749
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Truck T99 is not in the current fleet. The fleet has 24 trucks (T01–T24), and T99 does not appear.",
+          "answer": "Truck T99 is not in our fleet. The current fleet has 24 trucks numbered T01 through T24.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2179,
-          "latency_ms": 2270
+          "tokens": 3056,
+          "latency_ms": 4780
         }
       ]
     },
@@ -225,38 +442,38 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Trois entrepôts sont actuellement dans la zone de danger SANDY-WIND : WH-BOS (Boston), WH-HFD (Hartford) et WH-NWK (Newark). Les entrepôts WH-BAL (Baltimore), WH-PHL (Philadelphie) et WH-RIC (Richmond) ne sont pas affectés.",
+          "answer": "Trois entrepôts se trouvent actuellement dans la zone de danger SANDY-WIND : WH-BOS (Boston), WH-HFD (Hartford) et WH-NWK (Newark). Les autres entrepôts ne sont pas affectés.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2331,
-          "latency_ms": 3404
+          "tokens": 3133,
+          "latency_ms": 3243
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Trois entrepôts se trouvent actuellement dans la zone de vents dangereux SANDY-WIND : WH-BOS (Boston), WH-HFD (Hartford) et WH-NWK (Newark).",
+          "answer": "Trois entrepôts se trouvent actuellement dans la zone SANDY-WIND (rafales dangereuses jusqu'à 49 m/s, jusqu'à 15h00 HE aujourd'hui) : WH-BOS Boston, WH-HFD Hartford et WH-NWK Newark.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3534,
-          "latency_ms": 3822
+          "tokens": 4847,
+          "latency_ms": 7303
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "Trois entrepôts se trouvent actuellement dans la zone de danger SANDY-WIND : Boston (WH-BOS), Hartford (WH-HFD) et Newark (WH-NWK).",
+          "answer": "Trois entrepôts se trouvent actuellement dans la zone de danger SANDY‑WIND : WH‑BOS (Boston), WH‑HFD (Hartford) et WH‑NWK (Newark). Les autres entrepôts (WH‑BAL, WH‑PHL, WH‑RIC) ne sont pas affectés.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2336,
-          "latency_ms": 3087
+          "tokens": 3253,
+          "latency_ms": 6161
         }
       ]
     },
@@ -268,38 +485,38 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "13 livraisons sont affectées par la tempête SANDY-WIND (rafales dangereuses jusqu'à 49 m/s). 8 des 13 camions sont déjà dans la zone touchée.",
+          "answer": "La tempête SANDY-WIND (rafales dangereuses jusqu'à 49 m/s, se termine à 15h00 HE aujourd'hui) affecte 13 livraisons en cours avec 34 commandes. 8 camions sont déjà dans la zone.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3694,
-          "latency_ms": 3944
+          "tokens": 5167,
+          "latency_ms": 6154
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "13 livraisons (34 commandes) doivent encore traverser la zone de vents dangereux SANDY-WIND. 8 camions sont déjà dans la zone.",
+          "answer": "13 livraisons sont actuellement affectées par la tempête SANDY-WIND (rafales dangereuses jusqu'à 49 m/s, jusqu'à 19h00 UTC). 8 des 13 camions sont déjà dans la zone de danger.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3726,
-          "latency_ms": 4183
+          "tokens": 5016,
+          "latency_ms": 5819
         },
         {
           "result": "pass",
           "reasons": [],
-          "answer": "13 livraisons sont actuellement touchées par la tempête SANDY-WIND (rafales dangereuses jusqu'à 19h UTC). 8 des 13 camions sont déjà dans la zone à risque.",
+          "answer": "13 livraisons sont affectées par la tempête SANDY-WIND (rafales dangereuses jusqu'à 49 m/s, se termine 29 oct. 15h00 EDT). 8 des 13 camions sont déjà dans la zone de danger.",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 3,
           "step_errors": [],
-          "tokens": 3707,
-          "latency_ms": 4340
+          "tokens": 4994,
+          "latency_ms": 5973
         }
       ]
     },
@@ -311,14 +528,26 @@
         {
           "result": "pass",
           "reasons": [],
-          "answer": "14 trucks are currently on the road.",
+          "answer": "There are **14 trucks** currently on the road (in transit).",
           "models": [
             "nvidia/nemotron-3-ultra-550b-a55b:free"
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2147,
-          "latency_ms": 2273
+          "tokens": 2983,
+          "latency_ms": 3465
+        },
+        {
+          "result": "pass",
+          "reasons": [],
+          "answer": "There are **14 trucks** currently on the road (in transit).",
+          "models": [
+            "nvidia/nemotron-3-ultra-550b-a55b:free"
+          ],
+          "model_calls": 2,
+          "step_errors": [],
+          "tokens": 2996,
+          "latency_ms": 3252
         },
         {
           "result": "pass",
@@ -329,20 +558,8 @@
           ],
           "model_calls": 2,
           "step_errors": [],
-          "tokens": 2198,
-          "latency_ms": 2277
-        },
-        {
-          "result": "pass",
-          "reasons": [],
-          "answer": "There are 14 trucks currently on the road (in transit).",
-          "models": [
-            "nvidia/nemotron-3-ultra-550b-a55b:free"
-          ],
-          "model_calls": 2,
-          "step_errors": [],
-          "tokens": 2180,
-          "latency_ms": 2176
+          "tokens": 3097,
+          "latency_ms": 3825
         }
       ]
     }

@@ -80,3 +80,9 @@ Runner in `backend/evals/`: 8 cases, 3 tries each, graded by code. Every try sta
 - **The grader was wrong in both directions.** It failed a correct French answer, and passed "18 shipments across 13 trucks" (13 is how many are inside the storm). In the second run the same mistake came back in other words and passed again. The real cause was our tool summary, "13 trucks are inside", now "13 of the 18 trucks".
 - **Final run:** 8 of 8 cases passed all three tries, and all 24 answers were also read by hand. Median per try: 3.6 s of model and tool time, 2,935 tokens. Eight easy cases are a start, not proof: M1 needs 25, with traps.
 - **Lesson:** read the passing answers too. A pass only means that the checks found nothing.
+
+## 2027-01-01: approving a reroute, without surprises
+- **A deadlock found before it happened.** Approving locks trucks, and so does the simulator's tick. In a different order, each can wait for the other forever. Both now lock by truck id. The first test for it passed even without the fix, by luck of the order; only after renaming the trucks did it fail without the fix and pass with it.
+- **"The road crosses the storm" was true and useless.** The new road also touched the storm, for 8 km instead of 123. The plan now shows the kilometres inside the storm before and after.
+- **The agent guessed.** Asked to "reroute them" with no earlier message, it chose every affected truck, 3 times out of 3. The prompt now says to ask who "them" is, and it passed 3 of 3.
+- **Evals:** 12 of 13 cases passed all three tries, with no change made without an approval. In the thirteenth, one answer was right but the answer sheet was too strict: it named three shipments that are *leaving* Philadelphia. The sheet is fixed; the recorded result is not.

@@ -9,21 +9,40 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
+from httpx import AsyncClient
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from app.agent.llm import Message, open_model
+from app.agent.llm import open_model
+from app.agent.reroute import EXIT_AHEAD
 from app.agent.service import SessionFactory, create_run, execute_run
-from app.db import SessionLocal
-from app.models import Artifact, Company, Run, RunStep, SimState, Thread
+from app.db import SessionLocal, engine
+from app.models import (
+    Artifact,
+    Company,
+    Proposal,
+    ProposalLine,
+    Run,
+    RunStep,
+    Shipment,
+    SimState,
+    Thread,
+    TransferOrder,
+    Truck,
+    Warehouse,
+)
 from app.routers.sim import KEEPALIVE_S, POLL_S, Db, Slug
 from app.settings import get_settings
+from app.world.routing import OsrmRouter
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/runs")
 
-Launcher = Callable[[int, list[Message]], None]
+Launcher = Callable[[int], None]
+
+RUN_LOCK = 21_0024  # the first half of the lock key; the run id is the second
 
 # asyncio keeps only weak references to tasks: without this set, a run could be
 # garbage-collected in the middle of its work.
@@ -40,21 +59,44 @@ def get_launcher() -> Launcher:
     if not settings.llm_model:
         raise HTTPException(503, "The agent is off: set LLM_MODEL and LLM_API_KEY in .env")
 
-    def launch(run_id: int, messages: list[Message]) -> None:
-        task = asyncio.create_task(_work(run_id, messages))
+    def launch(run_id: int) -> None:
+        task = asyncio.create_task(_work(run_id))
         _running.add(task)
         task.add_done_callback(_running.discard)
 
     return launch
 
 
-async def _work(run_id: int, messages: list[Message]) -> None:
+async def _work(run_id: int) -> None:
     settings = get_settings()
     try:
-        async with open_model(settings) as model:
-            await execute_run(SessionLocal, run_id, messages, model)
+        # One process at a time per run. PostgreSQL frees the lock if this process dies.
+        async with engine.connect() as lock, open_model(settings) as model, AsyncClient() as web:
+            await lock.execute(select(func.pg_advisory_xact_lock(RUN_LOCK, run_id)))
+            await execute_run(SessionLocal, run_id, model, OsrmRouter(web, settings.osrm_url))
     except Exception:  # nobody awaits this task, so an error here would be silent
         log.exception("run %s stopped", run_id)
+
+
+async def resume_interrupted(slug: str) -> None:
+    """At startup: continue the runs that a stopped process left behind.
+
+    If another process is still working on one, `_work` waits for its lock, finds the run
+    finished, and does nothing.
+    """
+    async with SessionLocal() as session:
+        left = await session.scalars(
+            select(Run.id)
+            .join(Thread, Thread.id == Run.thread_id)
+            .join(Company, Company.id == Thread.company_id)
+            .where(Run.status == "running", Company.slug == slug)
+        )
+        run_ids = list(left)
+    if run_ids and get_settings().llm_model:
+        log.info("continuing %s interrupted runs", len(run_ids))
+        launch = get_launcher()
+        for run_id in run_ids:
+            launch(run_id)
 
 
 class Question(BaseModel):
@@ -75,6 +117,27 @@ class ArtifactOut(BaseModel):
     sim_time: datetime
 
 
+class ProposalLineOut(BaseModel):
+    shipment: str
+    truck: str
+    pallets: int
+    old_destination: str
+    route_id: int
+    passed_exit: bool
+
+
+class ProposalOut(BaseModel):
+    id: int
+    status: str
+    destination: str
+    pallets: int
+    exit_by: datetime
+    decided_by: str | None
+    reason: str | None
+    transfer_order: str | None
+    lines: list[ProposalLineOut]
+
+
 class RunOut(BaseModel):
     id: int
     thread_id: int
@@ -83,6 +146,7 @@ class RunOut(BaseModel):
     error: str | None
     views: list[dict[str, Any]]
     artifacts: list[ArtifactOut]
+    proposals: list[ProposalOut]  # more than one when a stale plan was made again
 
 
 @router.post("", status_code=202)
@@ -109,8 +173,15 @@ async def ask(
         )
         if thread is None:
             raise HTTPException(404, "no such conversation")
-    run, messages = await create_run(db, company, state, thread, question.message)
-    launch(run.id, messages)
+        busy = await db.scalar(
+            select(Run.status).where(
+                Run.thread_id == thread.id, Run.status.in_(["running", "awaiting_approval"])
+            )
+        )
+        if busy is not None:
+            raise HTTPException(409, "Decide about the proposal first, or wait for the answer.")
+    run = await create_run(db, state, thread, question.message)
+    launch(run.id)
     return RunCreated(id=run.id, thread_id=thread.id)
 
 
@@ -149,7 +220,56 @@ async def load_run(session: AsyncSession, run: Run) -> RunOut:
             ArtifactOut(id=a.ref, type=a.type, summary=a.summary, data=a.data, sim_time=a.sim_time)
             for a in artifacts
         ],
+        proposals=await load_proposals(session, run.id),
     )
+
+
+async def load_proposals(session: AsyncSession, run_id: int) -> list[ProposalOut]:
+    destination, planned_to = aliased(Warehouse), aliased(Warehouse)
+    proposals = await session.execute(
+        select(Proposal, destination.code, TransferOrder)
+        .join(destination, destination.id == Proposal.destination_id)
+        .outerjoin(TransferOrder, TransferOrder.proposal_id == Proposal.id)
+        .where(Proposal.run_id == run_id)
+        .order_by(Proposal.id)
+    )
+    lines = (
+        await session.execute(
+            select(
+                ProposalLine.proposal_id,
+                Shipment.code.label("shipment"),
+                Truck.code.label("truck"),
+                ProposalLine.pallets,
+                planned_to.code.label("old_destination"),
+                ProposalLine.to_route_id.label("route_id"),
+                (Truck.progress_m > ProposalLine.exit_progress_m).label("passed_exit"),
+            )
+            .join(Proposal, Proposal.id == ProposalLine.proposal_id)
+            .join(Shipment, Shipment.id == ProposalLine.shipment_id)
+            .join(planned_to, planned_to.id == Shipment.destination_warehouse_id)
+            .join(Truck, Truck.id == ProposalLine.truck_id)
+            .where(Proposal.run_id == run_id)
+            .order_by(Shipment.code)
+        )
+    ).all()
+    return [
+        ProposalOut(
+            id=p.id,
+            status=p.status,
+            destination=code,
+            pallets=p.pallets,
+            exit_by=p.created_at + EXIT_AHEAD,
+            decided_by=p.decided_by,
+            reason=p.reason,
+            transfer_order=order.code if order else None,
+            lines=[
+                ProposalLineOut.model_validate(line, from_attributes=True)
+                for line in lines
+                if line.proposal_id == p.id
+            ],
+        )
+        for p, code, order in proposals
+    ]
 
 
 @router.get("/{run_id}")

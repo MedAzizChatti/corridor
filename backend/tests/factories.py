@@ -1,9 +1,10 @@
 """Small helpers that build valid rows for tests."""
 
 from geoalchemy2 import WKTElement
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.models import Company, Truck, Warehouse
+from app.models import Company, Shipment, Truck, Warehouse
 from app.world.scenario import Scenario
 
 PHILADELPHIA = (-75.17, 39.95)
@@ -88,3 +89,41 @@ def small_scenario(seed: int = 1, trucks_per_warehouse: int = 2, **changes: obje
         },
     }
     return Scenario.model_validate(data | changes)
+
+
+def long_trips(slug: str = "test-world") -> Scenario:
+    """One truck per warehouse, trips of about 170 km: time to turn. All leave at once."""
+
+    def at(code: str, lon: float, lat: float) -> dict[str, object]:
+        return {"code": code, "name": code, "lon": lon, "lat": lat, "capacity_pallets": 10}
+
+    base = small_scenario(trucks_per_warehouse=1)
+    return base.model_validate(
+        base.model_dump()
+        | {
+            "slug": slug,
+            "company": base.company.model_dump() | {"operating_area": (-77, 39, -73, 43)},
+            "warehouses": [at("A", -76, 40), at("B", -74, 40), at("C", -75, 41.5)],
+            "shipments": base.shipments.model_dump()
+            | {"departure_window_s": (0, 0), "orders_per_shipment": (1, 1), "pallets": (6, 6)},
+        }
+    )
+
+
+async def trip_to_change(
+    session: AsyncSession | AsyncConnection, company_id: int
+) -> tuple[str, str]:
+    """A shipment, and a warehouse it does not go to and does not come from."""
+    rows = await session.execute(
+        select(Shipment.code, Warehouse.code)
+        .join(Warehouse, Warehouse.company_id == Shipment.company_id)
+        .where(
+            Shipment.company_id == company_id,
+            Warehouse.id != Shipment.destination_warehouse_id,
+            Warehouse.id != Shipment.origin_warehouse_id,
+        )
+        .order_by(Shipment.code)
+        .limit(1)
+    )
+    shipment, warehouse = rows.one()
+    return shipment, warehouse

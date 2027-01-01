@@ -1,11 +1,11 @@
 """One step of the world. A fixed number of SQL statements, however many trucks there are."""
 
-from geoalchemy2 import Geography, Geometry
-from sqlalchemy import case, cast, func, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Route, Shipment, SimState, Truck
 from app.sim.clock import TICK_S, SimClock
+from app.sim.route import point_at
 
 # The database does the work; no truck is loaded into Python, so there is nothing to sync.
 NO_SYNC = {"synchronize_session": False}
@@ -15,10 +15,17 @@ async def tick(session: AsyncSession, company_id: int, clock: SimClock) -> None:
     """Apply the step that ends at clock.now(). The caller advances the clock and commits."""
     now = clock.now()
 
+    # 0. Lock the trucks by id, like an approval does. An UPDATE alone locks them in any order,
+    #    and two transactions that wait for each other are a deadlock.
+    await session.execute(
+        select(Truck.id)
+        .where(Truck.company_id == company_id, Truck.status == "in_transit")
+        .order_by(Truck.id)
+        .with_for_update()
+    )
+
     # 1. Move. LEAST(...) stops the truck exactly at the end of its route.
     progress = func.least(Truck.progress_m + Truck.speed_mps * TICK_S, Route.length_m)
-    # On geography the fraction is measured in metres along the line, not in degrees.
-    point = func.ST_LineInterpolatePoint(cast(Route.geom, Geography), progress / Route.length_m)
     await session.execute(
         update(Truck)
         .where(
@@ -28,7 +35,7 @@ async def tick(session: AsyncSession, company_id: int, clock: SimClock) -> None:
         )
         .values(
             progress_m=progress,
-            position=cast(point, Geometry("POINT", srid=4326)),
+            position=point_at(Route.geom, progress / Route.length_m),
             status=case((progress >= Route.length_m, "arrived"), else_="in_transit"),
         ),
         execution_options=NO_SYNC,

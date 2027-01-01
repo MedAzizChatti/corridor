@@ -1,0 +1,8 @@
+# The agent prepares the transfer order, then stops. Nobody answers here.
+id: s2-reroute-waits
+world_time: 2026-10-29T15:00:00Z
+turns: ["Send S021 and S024 to the Philadelphia warehouse instead."]
+expect:
+  tools: [plan_reroute]
+  proposes: [S021, S024]
+  waits: true

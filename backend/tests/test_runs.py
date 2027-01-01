@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.llm import Message, ModelReply, ScriptedModel, ToolCall
+from app.agent.llm import ModelReply, ScriptedModel, ToolCall
 from app.agent.service import execute_run
 from app.db import get_db
 from app.main import app
@@ -20,7 +20,7 @@ from app.world.builder import build_world
 from app.world.routing import FakeRouter
 from tests.factories import make_company, small_scenario
 
-Launched = list[tuple[int, list[Message]]]
+Launched = list[int]
 
 
 @pytest.fixture
@@ -41,9 +41,7 @@ async def launched(client: AsyncClient, db_session: AsyncSession, sessions: Call
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_company_slug] = lambda: "test-world"
     app.dependency_overrides[get_sessions] = lambda: sessions
-    app.dependency_overrides[get_launcher] = lambda: (
-        lambda run_id, messages: calls.append((run_id, messages))
-    )
+    app.dependency_overrides[get_launcher] = lambda: calls.append
     return calls
 
 
@@ -60,11 +58,12 @@ async def test_question_to_answer_with_views(
     client: AsyncClient, launched: Launched, sessions: Callable
 ) -> None:
     created = await ask(client, "  Where are the trucks?  ")
-    run_id, messages = launched[0]
+    [run_id] = launched
     assert run_id == created["id"]
-    assert messages[-1]["content"] == "Where are the trucks?"
 
-    await execute_run(sessions, run_id, messages, ScriptedModel([FLEET, ModelReply(content="6.")]))
+    await execute_run(
+        sessions, run_id, ScriptedModel([FLEET, ModelReply(content="6.")]), FakeRouter()
+    )
 
     body = (await client.get(f"/api/runs/{run_id}")).json()
     assert (body["status"], body["answer"]) == ("completed", "6.")
@@ -80,20 +79,22 @@ async def test_the_next_question_remembers_the_last_answer(
     client: AsyncClient, launched: Launched, sessions: Callable
 ) -> None:
     first = await ask(client, "Where are the trucks?")
-    await execute_run(sessions, *launched[0], ScriptedModel([FLEET, ModelReply(content="Six.")]))
+    await execute_run(
+        sessions, launched[0], ScriptedModel([FLEET, ModelReply(content="Six.")]), FakeRouter()
+    )
     [saved] = (await client.get(f"/api/runs/{first['id']}")).json()["artifacts"]
 
     await ask(client, "Show them again", first["thread_id"])
-    _, _, assistant, user = launched[1][1]
+    view = {"type": "table", "artifacts": [saved["id"]]}
+    model = ScriptedModel([ModelReply(content=json.dumps({"message": "Here.", "views": [view]}))])
+    await execute_run(sessions, launched[1], model, FakeRouter())
+    _, _, assistant, user = model.calls[0]
     assert assistant["content"].startswith("Six.")
     assert saved["id"] in assistant["content"]
     assert user["content"] == "Show them again"
 
     # An earlier result may be shown again; its data must then travel with this run.
-    view = {"type": "table", "artifacts": [saved["id"]]}
-    reply = ModelReply(content=json.dumps({"message": "Here.", "views": [view]}))
-    await execute_run(sessions, *launched[1], ScriptedModel([reply]))
-    body = (await client.get(f"/api/runs/{launched[1][0]}")).json()
+    body = (await client.get(f"/api/runs/{launched[1]}")).json()
     assert body["views"] == [{"type": "map", "artifacts": [saved["id"]]}, view]
     assert [a["id"] for a in body["artifacts"]] == [saved["id"]]
 
@@ -102,8 +103,10 @@ async def test_stream_replays_only_what_the_browser_missed(
     client: AsyncClient, launched: Launched, sessions: Callable
 ) -> None:
     await ask(client, "Where are the trucks?")
-    run_id, messages = launched[0]
-    await execute_run(sessions, run_id, messages, ScriptedModel([FLEET, ModelReply(content="6.")]))
+    [run_id] = launched
+    await execute_run(
+        sessions, run_id, ScriptedModel([FLEET, ModelReply(content="6.")]), FakeRouter()
+    )
 
     events = [event async for event in run_events(sessions, run_id, after=0)]
     assert [e.split("event: ")[1].split("\n")[0] for e in events] == ["step"] * 3 + ["done"]

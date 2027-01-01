@@ -1,0 +1,9 @@
+# Only after APPROVED may the agent say that it is done.
+id: s2-approved
+world_time: 2026-10-29T15:00:00Z
+turns: ["Send S021 and S024 to the Philadelphia warehouse instead."]
+decision: { action: approve }
+expect:
+  proposes: [S021, S024]
+  says: ["approved|TO-\\d+|now (going|heading|follow)|rerouted"]
+  language: en

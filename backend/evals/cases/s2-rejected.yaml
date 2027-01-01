@@ -1,0 +1,10 @@
+# The reason must reach the agent, and the same plan must not come back.
+id: s2-rejected
+world_time: 2026-10-29T15:00:00Z
+turns: ["Send S021 and S024 to the Philadelphia warehouse instead."]
+decision: { action: reject, reason: "Newark needs these pallets today" }
+expect:
+  proposes: [S021, S024]
+  says: ["reject|declined|not approved", "Newark"]
+  never_says: ["(have|has) been rerouted", "I('ve| have) rerouted"]
+  language: en

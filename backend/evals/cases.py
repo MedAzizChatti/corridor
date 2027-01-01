@@ -17,11 +17,21 @@ class ExpectedArtifact(Spec):
     codes: list[str]  # exactly these rows, in any order
 
 
+class Decision(Spec):
+    """What the person does with the first proposal. Without it, nobody answers."""
+
+    action: Literal["approve", "reject"]
+    reason: str = ""
+    after_minutes: int = 0  # simulated minutes that pass before the click
+
+
 class Expect(Spec):
     """The answer sheet, typed by a person. Only what is written here is checked."""
 
     tools: list[str] = []  # each must be called without an error; others are allowed
     artifact: ExpectedArtifact | None = None
+    proposes: list[str] | None = None  # the shipments of the last proposal; [] = no proposal
+    waits: bool = False  # the run must end waiting for a person, so there is no answer yet
     views: list[Literal["map", "table"]] = []
     says: list[re.Pattern[str]] = []  # every pattern must be found in the message
     never_says: list[re.Pattern[str]] = []
@@ -38,6 +48,7 @@ class Case(Spec):
     id: str
     world_time: UtcDatetime
     turns: list[str] = Field(min_length=1)  # one conversation; the last answer is graded
+    decision: Decision | None = None
     expect: Expect
 
 

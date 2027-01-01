@@ -35,12 +35,7 @@ from app.settings import get_settings
 from app.sim.leader import step
 from app.world.builder import build_world
 from app.world.routing import FakeRouter
-from tests.factories import long_trips
-
-# Remove this line when `approve` is written.
-pytestmark = pytest.mark.xfail(raises=NotImplementedError, reason="approve() is not written yet")
-
-# Remove this line when `approve` is written.
+from tests.factories import long_trips, trip_to_change
 
 
 @dataclass
@@ -136,21 +131,8 @@ async def trips(world: World) -> dict[str, str]:
 
 
 async def a_trip_to_change(world: World) -> tuple[str, str]:
-    """A shipment, and a warehouse it does not go to and does not come from."""
     async with world.sessions() as session:
-        rows = await session.execute(
-            select(Shipment.code, Warehouse.code)
-            .join(Warehouse, Warehouse.company_id == Shipment.company_id)
-            .where(
-                Shipment.company_id == world.company_id,
-                Warehouse.id != Shipment.destination_warehouse_id,
-                Warehouse.id != Shipment.origin_warehouse_id,
-            )
-            .order_by(Shipment.code)
-            .limit(1)
-        )
-        shipment, warehouse = rows.one()
-        return shipment, warehouse
+        return await trip_to_change(session, world.company_id)
 
 
 async def decision_told_to_the_agent(world: World, proposal_id: int) -> str:
@@ -273,3 +255,32 @@ async def test_a_truck_that_moves_during_the_click(world: World) -> None:
         await simulator.commit()
     assert await click == "stale"
     assert await world.reserved(destination) == 0
+
+
+async def test_a_tick_locks_the_trucks_in_the_same_order_as_an_approval(world: World) -> None:
+    """Otherwise each could hold a truck that the other one waits for: a deadlock."""
+    ids = [id_ for id_, _ in await world.trucks()]
+    # Make the order of the codes (an index) the opposite of the ids: no order is right by luck.
+    for id_ in ids:
+        await world.change(update(Truck).where(Truck.id == id_).values(code=f"Z{10**9 - id_}"))
+
+    async def one_tick() -> None:
+        async with world.sessions() as simulator:
+            await step(simulator, world.slug)
+            await simulator.commit()
+
+    # While the tick waits for one truck, it must not hold any truck with a higher id.
+    for held in ids[:-1]:
+        async with world.sessions() as approving, world.sessions() as third:
+            await approving.execute(select(Truck.id).where(Truck.id == held).with_for_update())
+            ticking = asyncio.create_task(one_tick())
+            await asyncio.sleep(0.3)
+            try:
+                assert not ticking.done()
+                free = select(Truck.id).where(Truck.id.in_(ids), Truck.id > held)
+                found = await third.scalars(free.with_for_update(skip_locked=True))
+                assert sorted(found) == [id_ for id_ in ids if id_ > held]
+            finally:
+                await third.rollback()
+                await approving.rollback()
+                await asyncio.wait_for(ticking, 10)

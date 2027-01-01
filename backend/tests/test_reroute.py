@@ -79,7 +79,9 @@ async def call(ctx: ToolContext, name: str, **arguments: object) -> ToolResult:
 
 
 async def plan_rows(ctx: ToolContext) -> dict[str, dict[str, Any]]:
-    artifact = await ctx.session.scalar(select(Artifact).where(Artifact.type == "reroute_plan"))
+    artifact = await ctx.session.scalar(
+        select(Artifact).where(Artifact.type == "reroute_plan", Artifact.run_id == ctx.run_id)
+    )
     assert artifact is not None
     return {row["code"]: row for row in artifact.data["rows"]}
 

@@ -90,9 +90,9 @@ export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props)
   }
 
   function showOnMap(run: Run) {
-    const pending = run.proposals.find((p) => p.status === 'pending')
-    if (pending) {
-      onFocus(proposalFocus(pending))
+    const last = run.proposals.at(-1)
+    if (last && (last.status === 'pending' || last.status === 'executed')) {
+      onFocus(proposalFocus(last))
       return
     }
     const ids = run.views.filter((v) => v.type === 'map').flatMap((v) => v.artifacts)
@@ -246,6 +246,8 @@ function TurnView({ turn, company, simTime, onDecided, onShowMap }: TurnProps) {
         <ProposalCard
           key={proposal.id}
           proposal={proposal}
+          artifacts={run.artifacts}
+          units={company.display_units}
           simTime={simTime}
           onDecided={onDecided}
         />

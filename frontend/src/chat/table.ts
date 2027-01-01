@@ -23,7 +23,7 @@ function peak(kind: 'wind' | 'rain', value: number, units: Company['display_unit
   return units === 'imperial' ? `${(value / MM_PER_INCH).toFixed(1)} in/h` : `${value} mm/h`
 }
 
-function distance(km: number, units: Company['display_units']): string {
+export function distance(km: number, units: Company['display_units']): string {
   return units === 'imperial' ? `${Math.round(km * 0.621371)} mi` : `${km} km`
 }
 

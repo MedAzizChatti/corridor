@@ -6,5 +6,6 @@ turns:
   - Which of them are going to Philadelphia?
 expect:
   says: [S001, S004, S005, S010]
-  never_says: ['S0(?!01|04|05|10)\d\d'] # any other shipment
+  # Any other shipment, except on a line that says it leaves Philadelphia: that is true.
+  never_says: ['(?m)^(?!.*\bleav).*S0(?!01|04|05|10)\d\d']
   language: en

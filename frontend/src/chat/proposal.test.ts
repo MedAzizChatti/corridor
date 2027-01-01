@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { minutesLeft, proposalFocus } from './proposal'
+import type { Artifact, RerouteRow } from '../api/agent'
+import { minutesLeft, planOf, proposalFocus } from './proposal'
 
 describe('minutesLeft', () => {
   it('counts simulated minutes and stops at zero', () => {
@@ -25,5 +26,18 @@ describe('proposalFocus', () => {
         lines: [{ ...line, truck: 'T1', route_id: 7 }],
       }),
     ).toEqual({ trucks: ['T1'], routes: [7], warehouses: ['C'], hazards: [] })
+  })
+})
+
+describe('planOf', () => {
+  it('ignores an older plan for the same shipment', () => {
+    const plan = (route_id: number) =>
+      ({
+        type: 'reroute_plan',
+        data: { rows: [{ code: 'S1', route_id } as RerouteRow] },
+      }) as Artifact
+    const line = { shipment: 'S1', truck: 'T1', pallets: 6, old_destination: 'A' }
+    const found = planOf({ ...line, route_id: 8, passed_exit: false }, [plan(7), plan(8)])
+    expect(found?.route_id).toBe(8)
   })
 })

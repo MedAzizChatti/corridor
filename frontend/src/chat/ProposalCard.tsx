@@ -1,7 +1,9 @@
 import { useState } from 'react'
 
-import { decide, type Proposal } from '../api/agent'
-import { minutesLeft } from './proposal'
+import { type Artifact, decide, type Proposal } from '../api/agent'
+import type { World } from '../api/world'
+import { minutesLeft, planOf } from './proposal'
+import { distance } from './table'
 
 const RESULT: Record<Exclude<Proposal['status'], 'pending'>, { label: string; style: string }> = {
   executed: { label: 'Approved', style: 'bg-green-100 text-green-900' },
@@ -14,12 +16,14 @@ const BUTTON = 'min-h-11 rounded px-4 py-2 font-medium disabled:cursor-wait disa
 
 type Props = {
   proposal: Proposal
+  artifacts: Artifact[]
+  units: World['company']['display_units']
   simTime: string | undefined
   onDecided: (proposalId: number, status: Proposal['status']) => void
 }
 
 /** The card is the confirmation step: it says what will happen, then asks. */
-export function ProposalCard({ proposal, simTime, onDecided }: Props) {
+export function ProposalCard({ proposal, artifacts, units, simTime, onDecided }: Props) {
   const [sending, setSending] = useState<'approve' | 'reject' | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -60,17 +64,31 @@ export function ProposalCard({ proposal, simTime, onDecided }: Props) {
       </header>
 
       <ul className="max-h-48 divide-y divide-gray-200 overflow-y-auto text-xs" tabIndex={0}>
-        {lines.map((line) => (
-          <li key={line.shipment} className="flex justify-between gap-3 py-1.5">
-            <span>
-              {line.shipment} · {line.truck}
-            </span>
-            <span className="text-gray-600">
-              {line.old_destination} → {destination}
-            </span>
-            <span className="tabular-nums">{line.pallets} pallets</span>
-          </li>
-        ))}
+        {lines.map((line) => {
+          const plan = planOf(line, artifacts)
+          return (
+            <li key={line.shipment} className="space-y-0.5 py-1.5">
+              <div className="flex justify-between gap-3">
+                <span>
+                  {line.shipment} · {line.truck}
+                </span>
+                <span className="text-gray-600">
+                  {line.old_destination} → {destination}
+                </span>
+                <span className="tabular-nums">{line.pallets} pallets</span>
+              </div>
+              {plan && (
+                <p
+                  className={`tabular-nums ${plan.storm_km_new > plan.storm_km_old ? 'font-medium text-amber-900' : 'text-gray-600'}`}
+                >
+                  Road in the storm: {distance(plan.storm_km_old, units)} →{' '}
+                  {distance(plan.storm_km_new, units)}
+                  {plan.storm_km_new > plan.storm_km_old && ' (more than now)'}
+                </p>
+              )}
+            </li>
+          )
+        })}
       </ul>
 
       {proposal.transfer_order && (

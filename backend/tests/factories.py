@@ -1,9 +1,10 @@
 """Small helpers that build valid rows for tests."""
 
 from geoalchemy2 import WKTElement
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.models import Company, Truck, Warehouse
+from app.models import Company, Shipment, Truck, Warehouse
 from app.world.scenario import Scenario
 
 PHILADELPHIA = (-75.17, 39.95)
@@ -107,3 +108,22 @@ def long_trips(slug: str = "test-world") -> Scenario:
             | {"departure_window_s": (0, 0), "orders_per_shipment": (1, 1), "pallets": (6, 6)},
         }
     )
+
+
+async def trip_to_change(
+    session: AsyncSession | AsyncConnection, company_id: int
+) -> tuple[str, str]:
+    """A shipment, and a warehouse it does not go to and does not come from."""
+    rows = await session.execute(
+        select(Shipment.code, Warehouse.code)
+        .join(Warehouse, Warehouse.company_id == Shipment.company_id)
+        .where(
+            Shipment.company_id == company_id,
+            Warehouse.id != Shipment.destination_warehouse_id,
+            Warehouse.id != Shipment.origin_warehouse_id,
+        )
+        .order_by(Shipment.code)
+        .limit(1)
+    )
+    shipment, warehouse = rows.one()
+    return shipment, warehouse

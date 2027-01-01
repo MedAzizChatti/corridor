@@ -3,23 +3,37 @@
 import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
+from app.agent.approve import approve
+from app.agent.decisions import reject
 from app.agent.llm import InvalidToolCall, Message, Model, ModelReply, ToolSchema
 from app.agent.service import create_run, execute_run
-from app.models import Artifact, Company, Run, RunStep, SimState, Thread
+from app.models import (
+    Artifact,
+    Company,
+    Proposal,
+    ProposalLine,
+    Run,
+    RunStep,
+    Shipment,
+    SimState,
+    Thread,
+    Truck,
+    Warehouse,
+)
 from app.sim.clock import SimClock
 from app.sim.tick import tick
 from app.world.builder import build_world
 from app.world.routing import Router
 from app.world.scenario import Scenario
-from evals.cases import Case
+from evals.cases import Case, Decision
 from evals.grade import Outcome, grade
 
 
@@ -104,11 +118,22 @@ async def run_try(world: World, model: Model, case: Case, router: Router) -> Try
         session.add(thread)
         await session.flush()
 
+        before = await _plans(session, world.company_id)
+        unapproved_change = False
+        decision = case.decision
         runs: list[Run] = []
         for question in case.turns:
             run = await create_run(session, state, thread, question)
             await execute_run(same_session, run.id, watched, router)
             runs.append(run)
+            # Nobody has approved anything yet, so nothing may have changed.
+            unapproved_change |= decision == case.decision and (
+                await _plans(session, world.company_id) != before
+            )
+            if run.status == "awaiting_approval" and decision is not None:
+                await _decide(session, run, state, decision)
+                decision = None
+                await execute_run(same_session, run.id, watched, router)
             if run.status != "completed":
                 break  # the next question would make no sense
 
@@ -129,10 +154,15 @@ async def run_try(world: World, model: Model, case: Case, router: Router) -> Try
         result: Literal["pass", "fail", "error"]
         if watched.failure is not None:
             result, reasons = "error", [_public(last.error or "")]
-        elif last.status != "completed":
+        elif last.status not in ("completed", "awaiting_approval"):
             result, reasons = "fail", [last.error or last.status]
         else:
-            reasons = grade(case.expect, _outcome(last, steps, artifacts))
+            outcome = replace(
+                _outcome(last, steps, artifacts),
+                proposes=await _last_proposal(session, last.id),
+                unapproved_change=unapproved_change,
+            )
+            reasons = grade(case.expect, outcome)
             result = "fail" if reasons else "pass"
 
         graded = Try(
@@ -163,7 +193,50 @@ def _outcome(run: Run, steps: Sequence[RunStep], artifacts: Sequence[Artifact]) 
         tools=[s.tool_name for s in steps if s.run_id == run.id and s.tool_name and not s.error],
         artifacts=codes,
         views=[view["type"] for view in run.views or []],
+        waits=run.status == "awaiting_approval",
     )
+
+
+async def _decide(session: AsyncSession, run: Run, state: SimState, decision: Decision) -> None:
+    await session.refresh(state)
+    clock = SimClock(tick=state.tick, sim_time=state.sim_time, speed=1)
+    until = clock.now() + timedelta(minutes=decision.after_minutes)
+    while clock.now() < until:
+        clock.advance()
+        await tick(session, state.company_id, clock)
+    proposal_id = (
+        await session.scalars(
+            select(Proposal.id).where(Proposal.run_id == run.id, Proposal.status == "pending")
+        )
+    ).one()
+    if decision.action == "approve":
+        await approve(session, proposal_id, "eval")
+    else:
+        await reject(session, proposal_id, "eval", decision.reason)
+    await session.commit()
+    await session.refresh(run)
+
+
+async def _plans(session: AsyncSession, company_id: int) -> list[tuple[Any, ...]]:
+    """Everything an approval changes: roads, destinations and reserved room."""
+    found: list[tuple[Any, ...]] = []
+    for query in (
+        select(Truck.id, Truck.route_id).where(Truck.company_id == company_id),
+        select(Shipment.id, Shipment.diverted_to_id).where(Shipment.company_id == company_id),
+        select(Warehouse.id, Warehouse.reserved_pallets).where(Warehouse.company_id == company_id),
+    ):
+        found += sorted(tuple(row) for row in await session.execute(query))
+    return found
+
+
+async def _last_proposal(session: AsyncSession, run_id: int) -> list[str]:
+    last = select(func.max(Proposal.id)).where(Proposal.run_id == run_id).scalar_subquery()
+    codes = await session.scalars(
+        select(Shipment.code)
+        .join(ProposalLine, ProposalLine.shipment_id == Shipment.id)
+        .where(ProposalLine.proposal_id == last)
+    )
+    return list(codes)
 
 
 def summarize(case_id: str, tries: list[Try]) -> dict[str, Any]:

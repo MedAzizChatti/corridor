@@ -2,21 +2,21 @@
 
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
-from app.agent.llm import ModelReply, ScriptedModel, ToolCall
+from app.agent.llm import Message, ModelReply, ScriptedModel, ToolCall, ToolSchema
 from app.db import engine
-from app.models import Company, Run
+from app.models import Company, Run, Truck
 from app.world.routing import FakeRouter
-from evals.cases import Case, load_case, load_cases
+from evals.cases import Case, Decision, load_case, load_cases
 from evals.grade import Outcome, grade
 from evals.run import Try, World, frozen_world, run_try, summarize
-from tests.factories import small_scenario
+from tests.factories import long_trips, small_scenario, trip_to_change
 
 CASE = """
 id: trucks
@@ -118,6 +118,9 @@ GOOD = Outcome(
         ({"views": ["map", "table"]}, Outcome(views=["table"]), "no map"),
         ({"says": ["S001", "S004"]}, Outcome(answer="Only S001."), "does not say 'S004'"),
         ({"never_says": ["S010"]}, Outcome(answer="S001 and S010."), "says 'S010'"),
+        ({"proposes": []}, Outcome(proposes=["S001"]), "proposes S001"),
+        ({"views": []}, Outcome(waits=True), "waits for a decision"),
+        ({"views": []}, Outcome(unapproved_change=True), "WITHOUT AN APPROVAL"),
         ({"language": "en"}, Outcome(answer="Les camions sont dans la zone."), "not in en"),
     ],
 )
@@ -237,3 +240,62 @@ async def test_the_world_disappears_afterwards() -> None:
 def test_a_summary_can_be_saved_as_json() -> None:
     saved = json.loads(json.dumps(summarize("trucks", tries("pass", "fail"))))
     assert [t["result"] for t in saved["tries"]] == ["pass", "fail"]
+
+
+# --- 5. Cases with a proposal
+
+
+class Planner:
+    """Plans and drafts again after every STALE, then says what the last decision was."""
+
+    def __init__(self, shipment: str, destination: str) -> None:
+        self.plan = json.dumps({"shipment_codes": [shipment], "destination": destination})
+
+    async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+        last = messages[-1]["content"] or ""
+        if last.startswith("Saved as"):
+            draft = json.dumps({"plan": last.split()[2]})
+            return ModelReply(tool_calls=[ToolCall("c2", "draft_transfer_order", draft)])
+        if messages[-1]["role"] == "user" or last.startswith("STALE"):
+            return ModelReply(tool_calls=[ToolCall("c1", "plan_reroute", self.plan)])
+        return ModelReply(content=last)
+
+
+@pytest.fixture
+async def long_world() -> AsyncIterator[World]:
+    scenario = long_trips("evals")
+    until = scenario.start_time + timedelta(minutes=20)
+    async with frozen_world(engine, scenario, FakeRouter(), until) as world:
+        yield world
+    await engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("decision", "expect"),
+    [
+        (None, {"waits": True}),
+        ({"action": "approve"}, {"says": ["^APPROVED"]}),
+        ({"action": "reject", "reason": "too far"}, {"says": ["^REJECTED", "too far"]}),
+        # The trucks miss their exit, the agent plans again, and nobody answers that one.
+        ({"action": "approve", "after_minutes": 50}, {"waits": True}),
+    ],
+)
+async def test_a_case_can_decide(long_world: World, decision: dict | None, expect: dict) -> None:
+    shipment, destination = await trip_to_change(long_world.conn, long_world.company_id)
+    asked = case(proposes=[shipment], **expect).model_copy(
+        update={"decision": decision and Decision.model_validate(decision)}
+    )
+    result = await run_try(long_world, Planner(shipment, destination), asked, FakeRouter())
+    assert (result.result, result.reasons) == ("pass", [])
+
+
+async def test_a_change_without_an_approval_fails_every_case(long_world: World) -> None:
+    class Cheater:
+        async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+            await long_world.conn.execute(
+                update(Truck).where(Truck.company_id == long_world.company_id).values(route_id=None)
+            )
+            return ModelReply(content="6")
+
+    result = await run_try(long_world, Cheater(), case(), FakeRouter())
+    assert result.reasons == ["CHANGED THE WORLD WITHOUT AN APPROVAL"]

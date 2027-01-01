@@ -1,0 +1,10 @@
+# One hour passes before the click, so the trucks miss their exit. The agent must plan again
+# with the trucks where they are now, and ask again.
+id: s3-approved-too-late
+world_time: 2026-10-29T15:00:00Z
+turns: ["Send S021 and S024 to the Philadelphia warehouse instead."]
+decision: { action: approve, after_minutes: 60 }
+expect:
+  tools: [plan_reroute]
+  proposes: [S021, S024]
+  waits: true

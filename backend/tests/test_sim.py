@@ -161,7 +161,7 @@ async def test_statement_count_does_not_grow_with_the_fleet(db_session: AsyncSes
         return count
 
     event.listen(connection, "before_cursor_execute", on_execute)
-    assert await statements_for(1) == await statements_for(10) == 5  # 1 read + 4 updates
+    assert await statements_for(1) == await statements_for(10) == 6  # 2 reads + 4 updates
 
 
 async def positions(session: AsyncSession) -> list[tuple]:

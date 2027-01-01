@@ -9,9 +9,17 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
 
-from app.agent.llm import Message, ModelReply, ScriptedModel, ToolCall, ToolSchema
+from app.agent.llm import (
+    Message,
+    ModelReply,
+    Report,
+    ScriptedModel,
+    ToolCall,
+    ToolSchema,
+    ignore,
+)
 from app.db import engine
-from app.models import Company, Run, Truck
+from app.models import Company, Run, Thread, Truck
 from app.world.routing import FakeRouter
 from evals.cases import Case, Decision, Waiting, load_case, load_cases
 from evals.grade import Outcome, grade
@@ -77,13 +85,13 @@ def test_the_real_cases_load_and_have_different_ids() -> None:
 @pytest.mark.parametrize(
     ("case_id", "answer", "right"),
     [
-        # Real answers of Nemotron, graded wrongly by the first version of the cases.
+        # Real answers of Nemotron, graded wrongly at first. The numbers follow the world.
         ("warehouses-fr", "WH-BOS (Boston), WH-HFD et WH-NWK. Les autres entrepôts (Baltimore, "
          "Philadelphia, Richmond) ne sont pas affectés.", True),
         ("warehouses-fr", "Les entrepôts sont Boston, Hartford, Newark et Richmond.", False),
-        ("s1-affected-en", "The storm is affecting 18 shipments across 13 trucks.", False),
-        ("s1-affected-en", "18 shipments on the road, carried by 13 trucks.", False),
-        ("s1-affected-en", "18 shipments are affected, with 13 trucks already inside.", True),
+        ("s1-affected-en", "The storm is affecting 19 shipments across 14 trucks.", False),
+        ("s1-affected-en", "19 shipments on the road, carried by 14 trucks.", False),
+        ("s1-affected-en", "19 shipments are affected, with 14 trucks already inside.", True),
     ],
 )  # fmt: skip
 def test_the_patterns_of_the_real_cases(case_id: str, answer: str, right: bool) -> None:
@@ -213,7 +221,8 @@ async def test_every_turn_is_asked_and_only_the_last_is_graded(world: World) -> 
 
 
 async def test_every_try_sees_the_same_world(world: World) -> None:
-    runs = select(func.count()).select_from(Run)
+    # Only this world: a server or an eval may save runs in the same database right now.
+    runs = select(func.count(Run.id)).join(Thread).where(Thread.company_id == world.company_id)
     before = await world.conn.scalar(runs)
     seen = []
     for _ in range(2):
@@ -248,10 +257,14 @@ def test_a_summary_can_be_saved_as_json() -> None:
 class Planner:
     """Plans and drafts again after every STALE, then says what the last decision was."""
 
+    name = "fake"
+
     def __init__(self, shipment: str, destination: str) -> None:
         self.plan = json.dumps({"shipment_codes": [shipment], "destination": destination})
 
-    async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+    async def complete(
+        self, messages: list[Message], tools: list[ToolSchema], report: Report = ignore
+    ) -> ModelReply:
         last = messages[-1]["content"] or ""
         if last.startswith("Saved as"):
             draft = json.dumps({"plan": last.split()[2]})
@@ -291,7 +304,11 @@ async def test_a_case_can_decide(long_world: World, decision: dict | None, expec
 
 async def test_a_change_without_an_approval_fails_every_case(long_world: World) -> None:
     class Cheater:
-        async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+        name = "fake"
+
+        async def complete(
+            self, messages: list[Message], tools: list[ToolSchema], report: Report = ignore
+        ) -> ModelReply:
             await long_world.conn.execute(
                 update(Truck).where(Truck.company_id == long_world.company_id).values(route_id=None)
             )
@@ -308,7 +325,11 @@ async def test_a_case_can_start_with_a_waiting_proposal(long_world: World) -> No
     )
 
     class Approver:
-        async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+        name = "fake"
+
+        async def complete(
+            self, messages: list[Message], tools: list[ToolSchema], report: Report = ignore
+        ) -> ModelReply:
             if messages[-1]["role"] == "user":
                 return ModelReply(tool_calls=[ToolCall("c1", "approve_transfer_order", "{}")])
             return ModelReply(content=messages[-1]["content"])

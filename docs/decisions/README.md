@@ -38,5 +38,6 @@ An ADR is never edited after it's accepted. If a decision changes, write a new A
 | [0031](0031-reroute-from-an-exit-ahead.md) | A reroute leaves the road at an exit ahead, and is approved as a whole | Accepted |
 | [0032](0032-agent-writes-the-approval.md) | The agent writes the approval, and the developer rebuilds it for practice | Accepted |
 | [0033](0033-the-agent-never-approves.md) | The agent never approves, not even for a manager | Accepted |
+| [0034](0034-storms-slow-trucks-down.md) | Storms slow trucks down; arrival times come from the simulator's own rule | Accepted |
 
 Template: [`template.md`](template.md)

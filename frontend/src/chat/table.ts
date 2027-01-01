@@ -1,5 +1,6 @@
 import type { Artifact } from '../api/agent'
 import type { World } from '../api/world'
+import { delay, groupLabel, GROUPS, METRICS, metricValue } from './charts'
 
 export type Table = { headers: string[]; rows: string[][] }
 type Company = Pick<World['company'], 'timezone' | 'display_units'>
@@ -9,6 +10,7 @@ const STATUS = {
   in_transit: 'On the road',
   idle: 'Waiting',
   arrived: 'Arrived',
+  delivered: 'Delivered',
 } as Record<string, string>
 
 const MPH_PER_MPS = 2.23694
@@ -84,6 +86,30 @@ export function toTable(artifact: Artifact, company: Company): Table {
           `${distance(r.storm_km_old, company.display_units)} → ${distance(r.storm_km_new, company.display_units)}`,
         ]),
       }
+    case 'schedule':
+      return {
+        headers: ['Shipment', 'Truck', 'From → to', 'Status', 'Planned', 'Expected', 'Delay'],
+        rows: artifact.data.rows.map((r) => [
+          r.code,
+          r.truck,
+          `${r.origin} → ${r.destination}${r.diverted ? ' (changed)' : ''}`,
+          STATUS[r.status],
+          time(r.planned_arrival),
+          time(r.expected_arrival),
+          delay(r.delay_min),
+        ]),
+      }
+    case 'metrics': {
+      const { metric, group_by, rows } = artifact.data
+      return {
+        headers: [GROUPS[group_by], METRICS[metric], 'Finished deliveries'],
+        rows: rows.map((r) => [
+          groupLabel(r.code, group_by),
+          metricValue(r.value, metric),
+          String(r.deliveries),
+        ]),
+      }
+    }
     case 'hazards':
       return {
         headers: ['Hazard', 'Name', 'Peak', 'Until'],

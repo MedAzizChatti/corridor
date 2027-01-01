@@ -13,7 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from app.agent.approve import approve
 from app.agent.decisions import reject
-from app.agent.llm import InvalidToolCall, Message, Model, ModelReply, ToolSchema
+from app.agent.llm import (
+    InvalidToolCall,
+    Message,
+    Model,
+    ModelReply,
+    Report,
+    ToolSchema,
+    ignore,
+)
 from app.agent.registry import ToolContext
 from app.agent.reroute import DraftArgs, PlanArgs, draft_transfer_order, plan_reroute
 from app.agent.service import create_run, execute_run
@@ -60,11 +68,14 @@ class WatchedModel:
 
     def __init__(self, model: Model) -> None:
         self._model = model
+        self.name = model.name
         self.failure: Exception | None = None
 
-    async def complete(self, messages: list[Message], tools: list[ToolSchema]) -> ModelReply:
+    async def complete(
+        self, messages: list[Message], tools: list[ToolSchema], report: Report = ignore
+    ) -> ModelReply:
         try:
-            return await self._model.complete(messages, tools)
+            return await self._model.complete(messages, tools, report)
         except InvalidToolCall:
             raise  # the model's own mistake, and the harness knows how to continue
         except Exception as exc:
@@ -179,8 +190,9 @@ async def run_try(world: World, model: Model, case: Case, router: Router) -> Try
             reasons=reasons,
             answer=last.answer,
             models=sorted({s.model for s in steps if s.model}),
-            model_calls=sum(s.kind in ("model", "error") for s in steps),
-            step_errors=[_public(s.error) for s in steps if s.error],
+            # A retry costs a request too, and the pause after a try depends on this number.
+            model_calls=sum(s.kind in ("model", "error", "retry") for s in steps),
+            step_errors=[_public(s.error) for s in steps if s.error and s.kind != "retry"],
             tokens=sum((s.prompt_tokens or 0) + (s.completion_tokens or 0) for s in steps),
             latency_ms=sum(s.latency_ms or 0 for s in steps),
         )

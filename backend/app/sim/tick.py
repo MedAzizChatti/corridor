@@ -1,11 +1,14 @@
 """One step of the world. A fixed number of SQL statements, however many trucks there are."""
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Route, Shipment, SimState, Truck
+from app.models import Hazard, Route, Shipment, SimState, Truck
 from app.sim.clock import TICK_S, SimClock
 from app.sim.route import point_at
+from app.world.queries import active_hazards
+
+STORM_SPEED = 0.7  # the share of its speed a truck keeps inside an active hazard (ADR 0034)
 
 # The database does the work; no truck is loaded into Python, so there is nothing to sync.
 NO_SYNC = {"synchronize_session": False}
@@ -25,7 +28,11 @@ async def tick(session: AsyncSession, company_id: int, clock: SimClock) -> None:
     )
 
     # 1. Move. LEAST(...) stops the truck exactly at the end of its route.
-    progress = func.least(Truck.progress_m + Truck.speed_mps * TICK_S, Route.length_m)
+    in_storm = exists().where(
+        active_hazards(company_id, now), func.ST_Intersects(Hazard.geom, Truck.position)
+    )
+    speed = Truck.speed_mps * case((in_storm, STORM_SPEED), else_=1.0)
+    progress = func.least(Truck.progress_m + speed * TICK_S, Route.length_m)
     await session.execute(
         update(Truck)
         .where(

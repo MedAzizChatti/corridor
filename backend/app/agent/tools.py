@@ -28,10 +28,16 @@ class FleetArgs(ToolArgs):
     )
 
 
-async def save(ctx: ToolContext, type: str, summary: str, rows: list[dict[str, Any]]) -> str:
+async def save(
+    ctx: ToolContext, type: str, summary: str, rows: list[dict[str, Any]], **more: str
+) -> str:
     """Store the rows for the page. The harness commits them together with the step."""
     artifact = Artifact(
-        run_id=ctx.run_id, type=type, summary=summary, data={"rows": rows}, sim_time=ctx.sim_time
+        run_id=ctx.run_id,
+        type=type,
+        summary=summary,
+        data={"rows": rows, **more},
+        sim_time=ctx.sim_time,
     )
     ctx.session.add(artifact)
     await ctx.session.flush()  # gives us the id

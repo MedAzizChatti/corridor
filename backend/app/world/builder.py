@@ -8,7 +8,7 @@ from geoalchemy2 import WKTElement
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Company, Hazard, Order, Shipment, SimState, Truck, Warehouse
+from app.models import Company, Hazard, Order, PastDelivery, Shipment, SimState, Truck, Warehouse
 from app.world.hazards import hazard_area
 from app.world.routing import Router, get_or_fetch_route
 from app.world.scenario import Scenario
@@ -107,6 +107,8 @@ async def build_world(session: AsyncSession, scenario: Scenario, router: Router)
                 )
             )
 
+    _add_history(session, scenario, warehouses)
+
     for hazard in scenario.hazards:
         area = hazard_area(
             load_recording(WEATHER_DIR / hazard.recording),
@@ -130,3 +132,28 @@ async def build_world(session: AsyncSession, scenario: Scenario, router: Router)
         )
     await session.flush()
     return company
+
+
+HISTORY_DAYS = 6  # with today: one week
+
+
+def _add_history(session: AsyncSession, scenario: Scenario, warehouses: list[Warehouse]) -> None:
+    """Finished deliveries of the days before. Each warehouse has its own punctuality."""
+    # Its own random numbers, so that adding history did not change today's world.
+    rng = random.Random(f"{scenario.seed}-history")
+    for warehouse in warehouses:
+        punctual = rng.uniform(0.65, 0.97)
+        for day in range(1, HISTORY_DAYS + 1):
+            for _ in range(scenario.fleet.trucks_per_warehouse):
+                planned = scenario.start_time - timedelta(
+                    days=day, seconds=-rng.randint(0, 10 * 3600)
+                )
+                late = rng.randint(20, 150) if rng.random() > punctual else rng.randint(-20, 12)
+                session.add(
+                    PastDelivery(
+                        company_id=warehouse.company_id,
+                        warehouse_id=warehouse.id,
+                        planned_arrival_at=planned,
+                        delivered_at=planned + timedelta(minutes=late),
+                    )
+                )

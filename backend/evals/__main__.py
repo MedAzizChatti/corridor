@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 
-from app.agent.llm import Model, OpenAIModel, make_client
+from app.agent.llm import Model, OpenAIModel, ReliableModel, make_client
 from app.db import engine
 from app.settings import get_settings
 from app.world.routing import OsrmRouter, Router
@@ -48,7 +48,9 @@ async def main() -> None:
     if not settings.llm_model:
         parser.error("LLM_MODEL is not set")
     name = settings.llm_model
-    model = OpenAIModel(make_client(settings.llm_base_url, settings.llm_api_key), name)
+    # No backup here: a result must belong to one model.
+    main_model = OpenAIModel(make_client(settings.llm_base_url, settings.llm_api_key), name)
+    model = ReliableModel([main_model])
     scenario = load_scenario(SCENARIO)
     out = ROOT / "results" / f"{name.replace('/', '-').replace(':', '-')}.json"
 

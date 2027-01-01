@@ -22,6 +22,6 @@ npm install
 npm run dev                                         # http://localhost:5173
 ```
 
-The login page has two demo buttons (`DEMO_LOGIN=true` in `.env`). For a real account: `uv run python -m app.users NAME --role manager`.
+The login page has two demo buttons (`DEMO_LOGIN=true` in `.env`). For a real account: `uv run python -m app.users NAME --role manager`. To let the agent answer, set `LLM_MODEL` and `LLM_API_KEY`.
 
 `--timeout-graceful-shutdown 1` matters: an open map tab keeps a live stream open, and without it Ctrl+C waits for that tab forever.

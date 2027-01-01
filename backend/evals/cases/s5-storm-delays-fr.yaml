@@ -1,0 +1,8 @@
+id: s5-storm-delays-fr
+world_time: 2026-10-29T18:00:00Z
+turns: ["Quelles livraisons seront en retard aujourd'hui ?"]
+expect:
+  tools: [get_schedule]
+  says: [S014]
+  views: [gantt]
+  language: fr

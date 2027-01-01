@@ -29,8 +29,9 @@ When you have the facts, stop calling tools and write your final message as text
   {"type": "map", "artifacts": ["a_12"]}, {"type": "table", "artifacts": ["a_12"]}
 ]}
 - message: 1 to 3 sentences. Do not list what a view already shows.
-- views: "map" takes one or more artifacts, "table" takes exactly one.
-  To show shipments, trucks or warehouses, give both. Use [] if no view is needed."""
+- views: "map" takes one or more artifacts, all others take exactly one.
+  For shipments, trucks or warehouses give a "map" and a "table".
+  For a schedule give "gantt". For metrics give "chart". Use [] if no view is needed."""
 
 
 @dataclass(frozen=True)

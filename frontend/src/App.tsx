@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { fetchSession, logOut, type Session, type User } from './api/auth'
 import { fetchHealth, type Health } from './api/health'
 import { setSpeed, type SimSnapshot, type Speed, subscribeSim, type TruckPosition } from './api/sim'
 import { fetchHazards, fetchWorld, type Hazards, type World } from './api/world'
 import { ChatPanel } from './chat/ChatPanel'
+import { RunInspector } from './inspector/RunInspector'
+import { runInHash } from './inspector/trace'
 import { LoginPage } from './LoginPage'
 import { HAZARD_COLOR, STATUS_COLORS } from './map/colors'
 import { FleetMap } from './map/FleetMap'
@@ -40,6 +42,12 @@ function localTime(iso: string, timeZone: string): string {
   }).format(new Date(iso))
 }
 
+function clock(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(
+    new Date(iso),
+  )
+}
+
 /** Decides which page to show: loading, login, or the dispatch page. */
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined) // undefined = loading
@@ -68,9 +76,21 @@ export default function App() {
   return <p className="p-8">The backend does not answer. Start it, then reload the page.</p>
 }
 
+/** The part of the address after "#". It keeps the Back button and links to one run working. */
+function useHash(): string {
+  return useSyncExternalStore(
+    (changed) => {
+      window.addEventListener('hashchange', changed)
+      return () => window.removeEventListener('hashchange', changed)
+    },
+    () => window.location.hash,
+  )
+}
+
 type Props = { user: User; onSessionEnd: () => void }
 
 function Dashboard({ user, onSessionEnd }: Props) {
+  const inspected = runInHash(useHash()) // undefined = the map page
   const [health, setHealth] = useState<Health | null>(null)
   const [world, setWorld] = useState<World | null | undefined>(undefined) // undefined = loading
   const [routes, setRoutes] = useState<World['routes'] | null>(null) // newer than world.routes
@@ -114,7 +134,7 @@ function Dashboard({ user, onSessionEnd }: Props) {
 
   return (
     <div className="flex h-screen flex-col bg-white text-sm text-gray-900">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 px-4 py-2">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-gray-200 px-4 py-2">
         <h1 className="text-lg font-semibold">Corridor</h1>
         {world && <span className="text-gray-600">{world.company.name}</span>}
         {world && sim && (
@@ -154,15 +174,19 @@ function Dashboard({ user, onSessionEnd }: Props) {
         {world &&
           hazards?.features.map(({ properties: hazard }) => (
             <span key={hazard.code} className="font-medium" style={{ color: HAZARD_COLOR }}>
-              {hazard.name} until {localTime(hazard.ends_at, world.company.timezone)}
+              {hazard.name} until {clock(hazard.ends_at, world.company.timezone)}
             </span>
           ))}
         <div className="ml-auto flex items-center gap-2">
           {!connected && <span className="text-red-700">Live data lost, reconnecting…</span>}
           <HealthBadge health={health} />
-          <span>
-            {user.username} <span className="text-gray-600">({user.role})</span>
-          </span>
+          <a
+            href={inspected === undefined ? '#runs' : '#'}
+            className="rounded border border-gray-300 px-3 py-1 transition-colors hover:bg-gray-100"
+          >
+            {inspected === undefined ? 'Run Inspector' : 'Back to the map'}
+          </a>
+          <span>{user.username}</span>
           <button
             type="button"
             onClick={() => void logOut().then(onSessionEnd)}
@@ -172,7 +196,13 @@ function Dashboard({ user, onSessionEnd }: Props) {
           </button>
         </div>
       </header>
-      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
+      {world && inspected !== undefined && (
+        <RunInspector runId={inspected} timeZone={world.company.timezone} />
+      )}
+      {/* Hidden, not removed: the map and the conversation must still be there afterwards. */}
+      <main
+        className={`min-h-0 flex-1 flex-col md:flex-row ${inspected === undefined ? 'flex' : 'hidden'}`}
+      >
         {world && (
           <>
             <div className="min-h-0 min-w-0 flex-1">

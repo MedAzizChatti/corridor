@@ -1,12 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
-import { type Artifact, ask, followRun, type Proposal, type Run, type Step } from '../api/agent'
+import { ask, followRun, type Proposal, type Run, type Step } from '../api/agent'
 import type { User } from '../api/auth'
 import type { World } from '../api/world'
 import { type Focus, toFocus } from '../map/focus'
 import { proposalFocus } from './proposal'
 import { ProposalCard } from './ProposalCard'
-import { toTable } from './table'
+import { ResultView } from './ResultView'
 import { WaitingList } from './WaitingList'
 
 type Turn = {
@@ -22,6 +22,8 @@ const TOOL_LABELS: Record<string, string> = {
   find_affected_shipments: 'Searched the affected shipments',
   get_fleet_status: 'Checked the fleet',
   list_warehouses: 'Listed the warehouses',
+  get_schedule: 'Calculated the arrival times',
+  query_metrics: 'Counted the finished deliveries',
   plan_reroute: 'Calculated new roads',
   draft_transfer_order: 'Prepared a transfer order',
   approve_transfer_order: 'Looked at the waiting transfer orders',
@@ -29,39 +31,10 @@ const TOOL_LABELS: Record<string, string> = {
 
 const EXAMPLES = [
   'Which deliveries are affected by the storm?',
+  "How does the storm delay today's deliveries?",
+  'Show the on-time rate by warehouse this week',
   'Quelles livraisons sont touchées ?',
 ]
-
-function ResultTable({ artifact, company }: { artifact: Artifact; company: World['company'] }) {
-  const { headers, rows } = toTable(artifact, company)
-  if (rows.length === 0) return <p className="text-gray-600">Nothing to list.</p>
-  return (
-    <div className="max-h-72 overflow-auto rounded border border-gray-200" tabIndex={0}>
-      <table className="w-full text-left text-xs">
-        <thead className="sticky top-0 bg-gray-100">
-          <tr>
-            {headers.map((header) => (
-              <th key={header} scope="col" className="px-2 py-1.5 font-semibold">
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]} className="border-t border-gray-200 align-top">
-              {row.map((cell, i) => (
-                <td key={headers[i]} className="px-2 py-1.5">
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
 
 type Props = {
   user: User
@@ -256,11 +229,17 @@ function TurnView({ turn, user, company, simTime, onDecided, onShowMap }: TurnPr
       <p className="ml-8 rounded-lg bg-gray-100 px-3 py-2 whitespace-pre-wrap">{question}</p>
       <ul className="space-y-0.5 text-xs text-gray-600">
         {steps
-          .filter((step) => step.kind === 'tool')
+          .filter((step) => step.kind === 'tool' || step.kind === 'retry')
           .map((step, i) => (
             <li key={i}>
-              {TOOL_LABELS[step.tool_name ?? ''] ?? step.tool_name}
-              {step.failed && ' (the model made a mistake and was told why)'}
+              {step.kind === 'retry' ? (
+                'The language model was busy, trying again'
+              ) : (
+                <>
+                  {TOOL_LABELS[step.tool_name ?? ''] ?? step.tool_name}
+                  {step.failed && ' (the model made a mistake and was told why)'}
+                </>
+              )}
             </li>
           ))}
       </ul>
@@ -292,8 +271,13 @@ function TurnView({ turn, user, company, simTime, onDecided, onShowMap }: TurnPr
           )
         }
         const artifact = run.artifacts.find((a) => a.id === view.artifacts[0])
-        return artifact && <ResultTable key={i} artifact={artifact} company={company} />
+        return artifact && <ResultView key={i} view={view} artifact={artifact} company={company} />
       })}
+      {run && !turn.working && (
+        <a href={`#runs/${run.id}`} className="inline-block text-xs text-blue-700 hover:underline">
+          How did it find this?
+        </a>
+      )}
     </article>
   )
 }

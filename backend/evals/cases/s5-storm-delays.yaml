@@ -1,0 +1,9 @@
+# 20 of the 24 deliveries arrive more than 15 minutes late. The worst is 88 minutes late.
+id: s5-storm-delays
+world_time: 2026-10-29T15:00:00Z
+turns: ["How does the storm delay today's deliveries?"]
+expect:
+  tools: [get_schedule]
+  says: ['\b(20|twenty)\b', '\b88\b']
+  views: [gantt]
+  language: en

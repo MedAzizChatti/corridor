@@ -11,6 +11,7 @@ from app.agent.harness import run_agent
 from app.agent.llm import InvalidToolCall, Message, ModelReply, ScriptedModel, ToolCall
 from app.agent.registry import Tool, ToolArgs, ToolContext, ToolRegistry
 from app.models import Run, RunStep, Thread
+from app.world.routing import FakeRouter
 from tests.factories import make_company
 
 START: list[Message] = [
@@ -79,7 +80,7 @@ async def run(db_session: AsyncSession) -> Run:
 @pytest.fixture
 async def ctx(db_session: AsyncSession, run: Run) -> ToolContext:
     thread = await db_session.get_one(Thread, run.thread_id)
-    return ToolContext(db_session, thread.company_id, run.id, run.sim_time)
+    return ToolContext(db_session, thread.company_id, run.id, run.sim_time, FakeRouter())
 
 
 async def steps_of(session: AsyncSession, run: Run) -> Sequence[RunStep]:

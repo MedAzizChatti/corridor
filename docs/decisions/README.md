@@ -35,5 +35,6 @@ An ADR is never edited after it's accepted. If a decision changes, write a new A
 | [0028](0028-five-stop-points.md) | Work stops only at five points; one PR per phase | Accepted; stops 2 and 3 superseded by 0029 and 0030 |
 | [0029](0029-agent-writes-the-harness.md) | The agent writes the harness, then walks the developer through it | Accepted |
 | [0030](0030-agent-writes-the-eval-runner.md) | The agent writes the eval runner, then walks the developer through it | Accepted |
+| [0031](0031-reroute-from-an-exit-ahead.md) | A reroute leaves the road at an exit ahead, and is approved as a whole | Accepted |
 
 Template: [`template.md`](template.md)

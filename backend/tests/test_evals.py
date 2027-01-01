@@ -172,33 +172,39 @@ async def world() -> AsyncIterator[World]:
 
 
 async def test_a_right_and_a_wrong_answer(world: World) -> None:
-    right = await run_try(world, ScriptedModel([FLEET, ModelReply(content="There are 6.")]), case())
+    right = await run_try(
+        world, ScriptedModel([FLEET, ModelReply(content="There are 6.")]), case(), FakeRouter()
+    )
     assert (right.result, right.tokens, right.models) == ("pass", 110, ["scripted"])
-    wrong = await run_try(world, ScriptedModel([FLEET, ModelReply(content="There are 5.")]), case())
+    wrong = await run_try(
+        world, ScriptedModel([FLEET, ModelReply(content="There are 5.")]), case(), FakeRouter()
+    )
     assert wrong.result == "fail" and "'6'" in wrong.reasons[0]
 
 
 async def test_a_provider_failure_is_an_error_not_a_wrong_answer(world: World) -> None:
-    result = await run_try(world, ScriptedModel([FLEET, TimeoutError("too slow")]), case())
+    result = await run_try(
+        world, ScriptedModel([FLEET, TimeoutError("too slow")]), case(), FakeRouter()
+    )
     assert result.result == "error"
     assert result.reasons == ["TimeoutError: too slow"]
 
 
 async def test_our_account_id_never_reaches_the_public_results(world: World) -> None:
     error = RuntimeError("Limit reached in `org_01abc`, {'user_id': 'user_2xyz'}")
-    result = await run_try(world, ScriptedModel([error]), case())
+    result = await run_try(world, ScriptedModel([error]), case(), FakeRouter())
     assert "01abc" not in str(result) and "2xyz" not in str(result)
 
 
 async def test_an_agent_that_never_answers_is_wrong(world: World) -> None:
-    result = await run_try(world, ScriptedModel([FLEET] * 8), case())
+    result = await run_try(world, ScriptedModel([FLEET] * 8), case(), FakeRouter())
     assert result.result == "fail" and "No answer" in result.reasons[0]
 
 
 async def test_every_turn_is_asked_and_only_the_last_is_graded(world: World) -> None:
     two = case(says=["six"]).model_copy(update={"turns": ["How many trucks?", "In words?"]})
     model = ScriptedModel([ModelReply(content="6"), ModelReply(content="six")])
-    result = await run_try(world, model, two)
+    result = await run_try(world, model, two, FakeRouter())
     assert result.result == "pass"
     assert [m["content"] for m in model.calls[1][1:]] == ["How many trucks?", "6", "In words?"]
 
@@ -209,7 +215,7 @@ async def test_every_try_sees_the_same_world(world: World) -> None:
     seen = []
     for _ in range(2):
         model = ScriptedModel([FLEET, ModelReply(content="6")])
-        await run_try(world, model, case())
+        await run_try(world, model, case(), FakeRouter())
         header, tool_result = model.calls[1][0]["content"], model.calls[1][-1]["content"]
         assert "2026-10-29T12:20:00+00:00" in header
         assert "in_transit" in tool_result  # the world really moved before the question

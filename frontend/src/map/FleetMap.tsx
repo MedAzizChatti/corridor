@@ -35,13 +35,15 @@ const NOTHING: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
 type Props = {
   world: World
+  /** Separate from `world`: new roads appear when a reroute is planned. */
+  routes: World['routes']
   trucks: TruckPosition[]
   hazards: Hazards | null
   /** What the assistant's answer points at. */
   focus: Focus | null
 }
 
-export function FleetMap({ world, trucks, hazards, focus }: Props) {
+export function FleetMap({ world, routes, trucks, hazards, focus }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -73,7 +75,7 @@ export function FleetMap({ world, trucks, hazards, focus }: Props) {
         paint: { 'line-color': HAZARD_COLOR, 'line-width': 2 },
       })
 
-      map.addSource('routes', { type: 'geojson', data: world.routes })
+      map.addSource('routes', { type: 'geojson', data: NOTHING })
       map.addLayer({
         id: 'routes',
         type: 'line',
@@ -147,6 +149,11 @@ export function FleetMap({ world, trucks, hazards, focus }: Props) {
 
   useEffect(() => {
     if (!ready) return
+    mapRef.current?.getSource<GeoJSONSource>('routes')?.setData(routes)
+  }, [ready, routes])
+
+  useEffect(() => {
+    if (!ready) return
     mapRef.current?.getSource<GeoJSONSource>('hazards')?.setData(hazards ?? NOTHING)
   }, [ready, hazards])
 
@@ -157,7 +164,7 @@ export function FleetMap({ world, trucks, hazards, focus }: Props) {
       ...world.warehouses.features
         .filter((f) => target.warehouses.includes(f.properties.code))
         .map((f) => f.geometry.coordinates),
-      ...world.routes.features
+      ...routes.features
         .filter((f) => target.routes.includes(f.properties.route_id))
         .flatMap((f) => f.geometry.coordinates),
       ...(hazards?.features ?? [])

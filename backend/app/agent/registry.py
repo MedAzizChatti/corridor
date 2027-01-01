@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.llm import ToolSchema
+from app.world.routing import Router
 
 
 class ToolError(Exception):
@@ -29,12 +30,22 @@ class ToolContext:
     company_id: int
     run_id: int  # the run that owns the results a tool saves
     sim_time: datetime
+    router: Router
+    tool_call_id: str = ""  # set by the harness for each call
+
+
+@dataclass(frozen=True)
+class Proposed:
+    """Returned by a write tool: a proposal is saved, and the run must wait for a person."""
+
+    proposal_id: int
 
 
 @dataclass(frozen=True)
 class ToolResult:
     content: str  # what the model reads
     is_error: bool = False
+    proposed: Proposed | None = None  # then there is nothing to read until someone decides
 
 
 @dataclass(frozen=True)
@@ -42,7 +53,7 @@ class Tool[Args: ToolArgs]:
     name: str
     description: str
     args: type[Args]
-    run: Callable[[ToolContext, Args], Awaitable[str]]
+    run: Callable[[ToolContext, Args], Awaitable[str | Proposed]]
 
 
 class ToolRegistry:
@@ -78,9 +89,12 @@ class ToolRegistry:
         except ValidationError as exc:
             return ToolResult(_explain(exc), is_error=True)
         try:
-            return ToolResult(await tool.run(ctx, args))
+            result = await tool.run(ctx, args)
         except ToolError as exc:
             return ToolResult(str(exc), is_error=True)
+        if isinstance(result, Proposed):
+            return ToolResult("", proposed=result)
+        return ToolResult(result)
 
 
 def _explain(exc: ValidationError) -> str:

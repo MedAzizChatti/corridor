@@ -40,13 +40,16 @@ class Warehouse(Base):
     __table_args__ = (
         UniqueConstraint("company_id", "code"),
         CheckConstraint("capacity_pallets >= 0", name="capacity_pallets"),
+        # The last line of defence: whatever the code does, a warehouse is never overbooked.
+        CheckConstraint("reserved_pallets BETWEEN 0 AND capacity_pallets", name="reserved_pallets"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = company_fk()
     code: Mapped[str]
     name: Mapped[str]
-    capacity_pallets: Mapped[int]
+    capacity_pallets: Mapped[int]  # room kept for diverted loads
+    reserved_pallets: Mapped[int] = mapped_column(default=0, server_default="0")
     geom: Mapped[Geom] = mapped_column(Geometry("POINT", srid=4326))
 
 
@@ -102,6 +105,7 @@ class Shipment(Base):
     route_id: Mapped[int] = mapped_column(ForeignKey("routes.id"))
     origin_warehouse_id: Mapped[int] = mapped_column(ForeignKey("warehouses.id"))
     destination_warehouse_id: Mapped[int] = mapped_column(ForeignKey("warehouses.id"))
+    diverted_to_id: Mapped[int | None] = mapped_column(ForeignKey("warehouses.id"))
     status: Mapped[str] = mapped_column(default="planned")
     planned_departure_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     planned_arrival_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

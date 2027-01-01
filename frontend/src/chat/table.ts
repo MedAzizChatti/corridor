@@ -23,6 +23,10 @@ function peak(kind: 'wind' | 'rain', value: number, units: Company['display_unit
   return units === 'imperial' ? `${(value / MM_PER_INCH).toFixed(1)} in/h` : `${value} mm/h`
 }
 
+function distance(km: number, units: Company['display_units']): string {
+  return units === 'imperial' ? `${Math.round(km * 0.621371)} mi` : `${km} km`
+}
+
 /** The backend sends UTC and SI. This is the edge where they become local (ADR 0004). */
 export function toTable(artifact: Artifact, company: Company): Table {
   const time = (iso: string) =>
@@ -59,6 +63,25 @@ export function toTable(artifact: Artifact, company: Company): Table {
           r.name,
           `${r.capacity_pallets} pallets`,
           r.hazards.join(', ') || 'None',
+        ]),
+      }
+    case 'reroute_plan':
+      return {
+        headers: [
+          'Shipment',
+          'Truck',
+          'Old → new',
+          'Extra road',
+          'New arrival',
+          'Road in the storm',
+        ],
+        rows: artifact.data.rows.map((r) => [
+          r.code,
+          r.truck,
+          `${r.old_destination} → ${r.destination}`,
+          (r.extra_km > 0 ? '+' : '') + distance(r.extra_km, company.display_units),
+          time(r.arrival),
+          `${distance(r.storm_km_old, company.display_units)} → ${distance(r.storm_km_new, company.display_units)}`,
         ]),
       }
     case 'hazards':

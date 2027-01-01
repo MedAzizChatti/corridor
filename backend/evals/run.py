@@ -86,7 +86,7 @@ def _session(conn: AsyncConnection) -> AsyncSession:
     return AsyncSession(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
 
 
-async def run_try(world: World, model: Model, case: Case) -> Try:
+async def run_try(world: World, model: Model, case: Case, router: Router) -> Try:
     """Ask every turn, grade the last answer, then put the world back as it was."""
     watched = WatchedModel(model)
     undo = await world.conn.begin_nested()
@@ -106,8 +106,8 @@ async def run_try(world: World, model: Model, case: Case) -> Try:
 
         runs: list[Run] = []
         for question in case.turns:
-            run, messages = await create_run(session, company, state, thread, question)
-            await execute_run(same_session, run.id, messages, watched)
+            run = await create_run(session, state, thread, question)
+            await execute_run(same_session, run.id, watched, router)
             runs.append(run)
             if run.status != "completed":
                 break  # the next question would make no sense

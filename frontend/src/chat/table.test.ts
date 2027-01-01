@@ -31,6 +31,19 @@ describe('toTable', () => {
     expect(toTable(storm, SPAIN).rows).toEqual([['STORM', 'Wind', '108 km/h', 'Thu 8:00 PM']])
   })
 
+  it('compares the road in the storm before and after a reroute', () => {
+    const row = { code: 'S1', truck: 'T1', pallets: 6, old_destination: 'A', destination: 'B' }
+    const place = { exit_by: '', arrival: '2026-10-29T17:30:00Z', lon: 0, lat: 0, route_id: 1 }
+    const plan: Artifact = {
+      ...base,
+      type: 'reroute_plan',
+      data: { rows: [{ ...row, ...place, extra_km: 16, storm_km_old: 134, storm_km_new: 8 }] },
+    }
+    expect(toTable(plan, US).rows).toEqual([
+      ['S1', 'T1', 'A → B', '+10 mi', 'Thu 1:30 PM', '83 mi → 5 mi'],
+    ])
+  })
+
   it('shows one row per shipment with its orders', () => {
     const shipments: Artifact = {
       ...base,

@@ -9,13 +9,13 @@ from sqlalchemy import Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.registry import ToolContext, ToolResult
-from app.agent.tools import build_registry
+from app.agent.service import REGISTRY
 from app.models import Artifact, Company, Hazard, Order, Route, Run, Shipment, Thread
+from app.world.routing import FakeRouter
 from tests.factories import make_company, make_truck, make_warehouse, point
 
 NOW = datetime(2026, 10, 29, 14, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
-REGISTRY = build_registry()
 
 
 async def make_run(session: AsyncSession, company: Company) -> Run:
@@ -102,7 +102,9 @@ async def ctx(db_session: AsyncSession) -> ToolContext:
 
     run = await make_run(db_session, company)
     await db_session.commit()
-    return ToolContext(session=db_session, company_id=company.id, run_id=run.id, sim_time=NOW)
+    return ToolContext(
+        session=db_session, company_id=company.id, run_id=run.id, sim_time=NOW, router=FakeRouter()
+    )
 
 
 async def call(ctx: ToolContext, name: str, **arguments: object) -> ToolResult:
@@ -199,7 +201,9 @@ def storm_over_east() -> WKTElement:
 async def test_another_company_is_never_visible(ctx: ToolContext, tool: str) -> None:
     other = await make_company(ctx.session, "other-co")
     run = await make_run(ctx.session, other)
-    theirs = ToolContext(ctx.session, company_id=other.id, run_id=run.id, sim_time=NOW)
+    theirs = ToolContext(
+        ctx.session, company_id=other.id, run_id=run.id, sim_time=NOW, router=FakeRouter()
+    )
 
     result = await call(theirs, tool)
     for secret in ("STORM", "T1", "WEST"):

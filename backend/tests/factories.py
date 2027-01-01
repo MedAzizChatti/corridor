@@ -88,3 +88,22 @@ def small_scenario(seed: int = 1, trucks_per_warehouse: int = 2, **changes: obje
         },
     }
     return Scenario.model_validate(data | changes)
+
+
+def long_trips(slug: str = "test-world") -> Scenario:
+    """One truck per warehouse, trips of about 170 km: time to turn. All leave at once."""
+
+    def at(code: str, lon: float, lat: float) -> dict[str, object]:
+        return {"code": code, "name": code, "lon": lon, "lat": lat, "capacity_pallets": 10}
+
+    base = small_scenario(trucks_per_warehouse=1)
+    return base.model_validate(
+        base.model_dump()
+        | {
+            "slug": slug,
+            "company": base.company.model_dump() | {"operating_area": (-77, 39, -73, 43)},
+            "warehouses": [at("A", -76, 40), at("B", -74, 40), at("C", -75, 41.5)],
+            "shipments": base.shipments.model_dump()
+            | {"departure_window_s": (0, 0), "orders_per_shipment": (1, 1), "pallets": (6, 6)},
+        }
+    )

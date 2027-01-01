@@ -4,7 +4,17 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
-from app.models import Company, Hazard, Route, Shipment, SimState, Warehouse
+from app.models import (
+    Company,
+    Hazard,
+    Proposal,
+    ProposalLine,
+    Route,
+    Shipment,
+    SimState,
+    Truck,
+    Warehouse,
+)
 from app.routers.sim import Db, Slug, company_id_of
 from app.world.queries import active_hazards
 
@@ -55,6 +65,12 @@ async def read_world(db: Db, slug: Slug) -> dict[str, Any]:
     routes = await db.execute(
         select(func.ST_AsGeoJSON(line, 5), Route.id, Route.length_m).where(
             Route.id.in_(select(Shipment.route_id).where(Shipment.company_id == company.id))
+            | Route.id.in_(select(Truck.route_id).where(Truck.company_id == company.id))
+            | Route.id.in_(
+                select(ProposalLine.to_route_id)
+                .join(Proposal, Proposal.id == ProposalLine.proposal_id)
+                .where(Proposal.company_id == company.id, Proposal.status == "pending")
+            )
         )
     )
     return {

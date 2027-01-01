@@ -7,7 +7,7 @@ from pydantic import Field
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import aliased
 
-from app.agent.registry import Tool, ToolArgs, ToolContext, ToolError, ToolRegistry
+from app.agent.registry import Tool, ToolArgs, ToolContext, ToolError
 from app.models import Artifact, Hazard, Order, Route, Shipment, Truck, Warehouse
 from app.world.queries import active_hazards
 
@@ -86,7 +86,7 @@ async def find_affected_shipments(ctx: ToolContext, args: AffectedArgs) -> str:
                 Shipment.status,
                 Shipment.planned_departure_at,
                 Shipment.planned_arrival_at,
-                Shipment.route_id,
+                Route.id.label("route_id"),
                 Truck.code.label("truck"),
                 func.ST_X(Truck.position).label("lon"),
                 func.ST_Y(Truck.position).label("lat"),
@@ -95,9 +95,14 @@ async def find_affected_shipments(ctx: ToolContext, args: AffectedArgs) -> str:
                 func.ST_Intersects(Truck.position, area).label("inside_now"),
             )
             .join(Truck, Truck.id == Shipment.truck_id)
-            .join(Route, Route.id == Shipment.route_id)
+            # A rerouted truck is no longer on the road that was planned for its shipment.
+            .join(Route, Route.id == func.coalesce(Truck.route_id, Shipment.route_id))
             .join(origin, origin.id == Shipment.origin_warehouse_id)
-            .join(destination, destination.id == Shipment.destination_warehouse_id)
+            .join(
+                destination,
+                destination.id
+                == func.coalesce(Shipment.diverted_to_id, Shipment.destination_warehouse_id),
+            )
             .where(
                 Shipment.company_id == ctx.company_id,
                 or_(
@@ -217,33 +222,31 @@ async def _active(ctx: ToolContext) -> Sequence[Hazard]:
     return (await ctx.session.scalars(query)).all()
 
 
-def build_registry() -> ToolRegistry:
-    return ToolRegistry(
-        [
-            Tool(
-                "get_hazards",
-                "List the weather hazards that are active right now, with their codes.",
-                NoArgs,
-                get_hazards,
-            ),
-            Tool(
-                "find_affected_shipments",
-                "Find the shipments whose remaining road crosses a hazard, with their trucks and "
-                "orders. Use it for questions about affected deliveries, trucks or orders.",
-                AffectedArgs,
-                find_affected_shipments,
-            ),
-            Tool(
-                "get_fleet_status",
-                "Count and list the trucks: idle, in_transit or arrived.",
-                FleetArgs,
-                get_fleet_status,
-            ),
-            Tool(
-                "list_warehouses",
-                "List the warehouses, their capacity, and the hazards that cover them now.",
-                NoArgs,
-                list_warehouses,
-            ),
-        ]
-    )
+def read_tools() -> list[Tool[Any]]:
+    return [
+        Tool(
+            "get_hazards",
+            "List the weather hazards that are active right now, with their codes.",
+            NoArgs,
+            get_hazards,
+        ),
+        Tool(
+            "find_affected_shipments",
+            "Find the shipments whose remaining road crosses a hazard, with their trucks and "
+            "orders. Use it for questions about affected deliveries, trucks or orders.",
+            AffectedArgs,
+            find_affected_shipments,
+        ),
+        Tool(
+            "get_fleet_status",
+            "Count and list the trucks: idle, in_transit or arrived.",
+            FleetArgs,
+            get_fleet_status,
+        ),
+        Tool(
+            "list_warehouses",
+            "List the warehouses, their capacity, and the hazards that cover them now.",
+            NoArgs,
+            list_warehouses,
+        ),
+    ]

@@ -1,17 +1,27 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
-import { type Artifact, ask, followRun, type Run, type Step } from '../api/agent'
+import { type Artifact, ask, followRun, type Proposal, type Run, type Step } from '../api/agent'
 import type { World } from '../api/world'
 import { type Focus, toFocus } from '../map/focus'
+import { proposalFocus } from './proposal'
+import { ProposalCard } from './ProposalCard'
 import { toTable } from './table'
 
-type Turn = { question: string; steps: Step[]; run: Run | null; error: string | null }
+type Turn = {
+  question: string
+  steps: Step[]
+  working: boolean
+  run: Run | null // the last known state, kept on screen while the agent continues
+  error: string | null
+}
 
 const TOOL_LABELS: Record<string, string> = {
   get_hazards: 'Checked the weather hazards',
   find_affected_shipments: 'Searched the affected shipments',
   get_fleet_status: 'Checked the fleet',
   list_warehouses: 'Listed the warehouses',
+  plan_reroute: 'Calculated new roads',
+  draft_transfer_order: 'Prepared a transfer order',
 }
 
 const EXAMPLES = [
@@ -50,9 +60,14 @@ function ResultTable({ artifact, company }: { artifact: Artifact; company: World
   )
 }
 
-type Props = { company: World['company']; onFocus: (focus: Focus | null) => void }
+type Props = {
+  company: World['company']
+  simTime: string | undefined
+  onFocus: (focus: Focus | null) => void
+  onRoutesChanged: () => Promise<void>
+}
 
-export function ChatPanel({ company, onFocus }: Props) {
+export function ChatPanel({ company, simTime, onFocus, onRoutesChanged }: Props) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [threadId, setThreadId] = useState<number | null>(null)
@@ -60,7 +75,8 @@ export function ChatPanel({ company, onFocus }: Props) {
   const end = useRef<HTMLDivElement>(null)
 
   const last = turns.at(-1)
-  const busy = last !== undefined && last.run === null && last.error === null
+  const waiting = last?.run?.status === 'awaiting_approval'
+  const busy = last !== undefined && (last.working || waiting)
 
   useEffect(() => () => stopFollowing.current?.(), [])
   useEffect(() => {
@@ -74,6 +90,11 @@ export function ChatPanel({ company, onFocus }: Props) {
   }
 
   function showOnMap(run: Run) {
+    const pending = run.proposals.find((p) => p.status === 'pending')
+    if (pending) {
+      onFocus(proposalFocus(pending))
+      return
+    }
     const ids = run.views.filter((v) => v.type === 'map').flatMap((v) => v.artifacts)
     if (ids.length > 0) onFocus(toFocus(run.artifacts.filter((a) => ids.includes(a.id))))
   }
@@ -81,21 +102,43 @@ export function ChatPanel({ company, onFocus }: Props) {
   async function send(question: string) {
     if (busy || question.trim() === '') return
     setDraft('')
-    setTurns((all) => [...all, { question, steps: [], run: null, error: null }])
+    setTurns((all) => [...all, { question, steps: [], working: true, run: null, error: null }])
     const asked = await ask(question, threadId)
     if (!asked.ok) {
-      updateLast((turn) => ({ ...turn, error: asked.error }))
+      updateLast((turn) => ({ ...turn, working: false, error: asked.error }))
       return
     }
     setThreadId(asked.thread_id)
+    follow(asked.id)
+  }
+
+  function follow(runId: number) {
     stopFollowing.current = followRun(
-      asked.id,
+      runId,
       (step) => updateLast((turn) => ({ ...turn, steps: [...turn.steps, step] })),
-      (run) => {
-        updateLast((turn) => ({ ...turn, run }))
+      async (run) => {
+        updateLast((turn) => ({ ...turn, working: false, run }))
+        if (run.proposals.length > 0) await onRoutesChanged() // before the map zooms to them
         showOnMap(run)
       },
     )
+  }
+
+  /** The agent reads the decision and continues the same run. */
+  function decided(proposalId: number, status: Proposal['status']) {
+    if (!last?.run) return
+    const { run } = last
+    updateLast((turn) => ({
+      ...turn,
+      steps: [], // the stream sends all of them again
+      working: true,
+      run: {
+        ...run,
+        status: 'running',
+        proposals: run.proposals.map((p) => (p.id === proposalId ? { ...p, status } : p)),
+      },
+    }))
+    follow(run.id)
   }
 
   function submit(event: FormEvent) {
@@ -142,6 +185,8 @@ export function ChatPanel({ company, onFocus }: Props) {
             key={i}
             turn={turn}
             company={company}
+            simTime={simTime}
+            onDecided={decided}
             onShowMap={() => turn.run && showOnMap(turn.run)}
           />
         ))}
@@ -154,7 +199,7 @@ export function ChatPanel({ company, onFocus }: Props) {
           onChange={(event) => setDraft(event.target.value)}
           maxLength={2000}
           aria-label="Your question"
-          placeholder="Ask a question"
+          placeholder={waiting ? 'Approve or reject the plan first' : 'Ask a question'}
           className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2"
         />
         <button
@@ -169,12 +214,21 @@ export function ChatPanel({ company, onFocus }: Props) {
   )
 }
 
-type TurnProps = { turn: Turn; company: World['company']; onShowMap: () => void }
+type TurnProps = {
+  turn: Turn
+  company: World['company']
+  simTime: string | undefined
+  onDecided: (proposalId: number, status: Proposal['status']) => void
+  onShowMap: () => void
+}
 
-function TurnView({ turn, company, onShowMap }: TurnProps) {
+function TurnView({ turn, company, simTime, onDecided, onShowMap }: TurnProps) {
   const { question, steps, run } = turn
   const error =
-    turn.error ?? (run && run.status !== 'completed' ? (run.error ?? `Run ${run.status}`) : null)
+    turn.error ??
+    (run && ['failed', 'cancelled'].includes(run.status)
+      ? (run.error ?? `Run ${run.status}`)
+      : null)
   return (
     <article className="space-y-2">
       <p className="ml-8 rounded-lg bg-gray-100 px-3 py-2 whitespace-pre-wrap">{question}</p>
@@ -188,7 +242,15 @@ function TurnView({ turn, company, onShowMap }: TurnProps) {
             </li>
           ))}
       </ul>
-      {run === null && error === null && <p className="text-gray-600">Working…</p>}
+      {run?.proposals.map((proposal) => (
+        <ProposalCard
+          key={proposal.id}
+          proposal={proposal}
+          simTime={simTime}
+          onDecided={onDecided}
+        />
+      ))}
+      {turn.working && <p className="text-gray-600">Working…</p>}
       {/* Plain text on purpose: model output is never treated as HTML (ADR 0025). */}
       {run?.answer && <p className="whitespace-pre-wrap">{run.answer}</p>}
       {error && <p className="rounded bg-red-50 px-3 py-2 break-words text-red-800">{error}</p>}

@@ -15,7 +15,7 @@ import httpx
 from app.agent.llm import Model, OpenAIModel, make_client
 from app.db import engine
 from app.settings import get_settings
-from app.world.routing import OsrmRouter
+from app.world.routing import OsrmRouter, Router
 from app.world.scenario import load_scenario
 from evals.cases import Case, load_cases
 from evals.run import Try, World, frozen_world, run_try, summarize
@@ -25,9 +25,9 @@ SCENARIO = ROOT.parent / "scenarios" / "us_east.yaml"
 MARK = {True: "PASS", False: "FAIL", None: "????"}
 
 
-async def attempt(world: World, model: Model, case: Case, per_minute: int) -> Try:
+async def attempt(world: World, model: Model, case: Case, router: Router, per_minute: int) -> Try:
     """One try, then a pause so that the next one starts with a fresh per-minute budget."""
-    result = await run_try(world, model, case)
+    result = await run_try(world, model, case, router)
     print(f"  {case.id}: {result.result} {'; '.join(result.reasons)}", flush=True)
     share = 1.2 * result.model_calls / per_minute
     await asyncio.sleep(60 * (1 if result.result == "error" else share))
@@ -62,9 +62,11 @@ async def main() -> None:
                 for case in group:
                     tries: list[Try] = []
                     for _ in range(args.tries):
-                        result = await attempt(world, model, case, args.requests_per_minute)
+                        result = await attempt(world, model, case, router, args.requests_per_minute)
                         if result.result == "error":  # we do not know: ask once more
-                            result = await attempt(world, model, case, args.requests_per_minute)
+                            result = await attempt(
+                                world, model, case, router, args.requests_per_minute
+                            )
                         tries.append(result)
                     done.append(summarize(case.id, tries))
                     if args.case is None:  # after every case, so a stopped run keeps what it has
